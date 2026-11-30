@@ -226,14 +226,44 @@ describe('resolveShift', () => {
     expect([need(1), need(2), need(3)]).toEqual([1, 1, 2]);
   });
 
-  it('a member driven to morale 0 mid-shift but lifted by an online habitat survives', () => {
+  it('habitat comfort does not offset an air shortage', () => {
     const s = bare();
     put(s, 0, 'reactor');
     put(s, 1, 'habitat', 1);
     s.resources.air = 0;
     s.crew = [{ id: 'c1', role: 'engineer', morale: 5, slot: null }];
     const r = resolveShift(s, C);
-    expect(r.report!.lostCrew).toEqual([]);
-    expect(r.crew[0]!.morale).toBeGreaterThan(0);
+    expect(r.report!.lostCrew).toEqual(['c1']);
+    expect(r.crew).toEqual([]);
+  });
+
+  it('a starving station with a powered habitat still loses crew through morale', () => {
+    const s = bare();
+    put(s, 0, 'reactor');
+    put(s, 1, 'lifeSupport');
+    put(s, 2, 'habitat', 3);
+    s.resources.air = 999;
+    s.crew = [
+      { id: 'c1', role: 'engineer', morale: 70, slot: 1 },
+      { id: 'c2', role: 'botanist', morale: 70, slot: null },
+      { id: 'c3', role: 'medic', morale: 70, slot: null },
+    ];
+    s.pendingResponse = null;
+    let cur: StationState = s;
+    for (let i = 0; i < 12 && cur.crew.length > 0; i++) {
+      cur.resources.supplies = 0;
+      cur.resources.air = 999;
+      cur = resolveShift(cur, C);
+      cur = { ...cur, phase: 'plan' };
+    }
+    expect(cur.crew.length).toBe(0);
+  });
+
+  it('comfort still applies on ticks with enough air and supplies', () => {
+    const s = bare();
+    put(s, 0, 'reactor');
+    put(s, 1, 'habitat', 2);
+    s.crew = [{ id: 'c1', role: 'engineer', morale: 50, slot: null }];
+    expect(resolveShift(s, C).crew[0]!.morale).toBe(62);
   });
 });

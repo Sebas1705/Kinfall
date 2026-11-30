@@ -25,7 +25,10 @@ export const RECRUIT_COST = 30;
 export const RECRUIT_MORALE = 60;
 const CREW_ROLES: readonly string[] = ['engineer', 'botanist', 'medic', 'pilot'];
 
-/** Maximum crew the station can hold at its current tier. */
+/**
+ * Maximum crew the station can hold at its current tier. Capacity is tier-based (6/7/8); in S1 the Habitat module
+ * has no effect on it (it only adds morale comfort during crew resolution).
+ */
 export function crewCapacity(state: StationState, content: StationContent): number {
   return content.tierCrew[state.tier - 1]!;
 }

@@ -4,6 +4,7 @@ import { createRng } from '../sim/rng';
 import { STATION_CONTENT } from './content';
 import { crewCapacity, RECRUIT_MORALE } from './orders';
 import { RESOURCE_CAP } from './resolve';
+import { eventForShift } from './state';
 import type { StationState } from './state';
 import type { EventDef, ResourceId, StationContent } from './types';
 
@@ -80,6 +81,8 @@ const OUTCOMES: Record<string, Outcome> = {
     const damage = 15 * sev;
     return strike(s, roll, 1 + (roll % 3), r === 'reinforce' ? Math.floor(damage / 2) : damage);
   },
+  // Deviation from the "offline for the shift" design: the module's health is set to 0 and stays there until it is
+  // repaired (no transient state field exists). Choosing `shelter` avoids the effect entirely.
   solarFlare: (r, _roll, s) => {
     if (r === 'shelter') return [];
     const out: EventEffect = [];
@@ -209,18 +212,28 @@ export function eventAtTick3(content: StationContent): (s: StationState) => Stat
   };
 }
 
-/** The event of the current shift (`deck[shift - 1]`), or null once the deck is over. Shows no outcome. */
+/**
+ * The event the player can see, never its outcome. In `plan` it is the pending event of the current shift
+ * (`deck[shift - 1]`, or null when its `minTier` was above the hull tier when the shift began); in `report` it is
+ * the next shift's event (`deck[shift]`, gated by the current tier). Null once ended or past the deck.
+ */
 export function forecast(state: StationState, content: StationContent): Forecast | null {
-  const id = state.deck[state.shift - 1];
-  if (id === undefined || !hasOwn(content.events, id)) return null;
+  let id: string | null;
+  if (state.phase === 'plan') id = state.pendingResponse;
+  else if (state.phase === 'report') id = eventForShift(state.deck, state.shift + 1, state.tier, content);
+  else id = null;
+  if (id === null || !hasOwn(content.events, id)) return null;
   const def = content.events[id]!;
   return { eventId: def.id, category: def.category, severity: def.severity };
 }
 
-/** Announces the current shift's event: sets `pendingResponse` and clears any earlier choice. */
-export function beginShift(state: StationState): StationState {
+/**
+ * Announces the current shift's event and clears any earlier choice. An event whose `minTier` is above the current
+ * hull tier at the start of the shift does not fire: `pendingResponse` stays null.
+ */
+export function beginShift(state: StationState, content: StationContent): StationState {
   const s = clone(state);
-  s.pendingResponse = s.deck[s.shift - 1] ?? null;
+  s.pendingResponse = eventForShift(s.deck, s.shift, s.tier, content);
   s.chosenResponse = null;
   return s;
 }

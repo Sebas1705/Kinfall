@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '../../src/sim/rng';
-import { hashStation, validateStation } from '../../src/station/codec';
+import { hashStation } from '../../src/station/codec';
 import { STATION_CONTENT } from '../../src/station/content';
+import { validateSound } from './helpers';
 import { applyEffect, beginShift, eventAtTick3, forecast, outcomeFor, rollFor } from '../../src/station/events';
 import { applyOrder } from '../../src/station/orders';
 import { resolveShift } from '../../src/station/resolve';
@@ -35,11 +36,9 @@ describe('forecast', () => {
   });
 
   it('follows the shift and is null after the deck ends', () => {
-    const s = createStation('f1', 'campaign', C);
-    s.shift = 7;
+    const s = beginShift({ ...createStation('f1', 'daily', C), shift: 7 }, C);
     expect(forecast(s, C)!.eventId).toBe(s.deck[6]);
-    s.shift = 31;
-    expect(forecast(s, C)).toBeNull();
+    expect(forecast(beginShift({ ...s, shift: 13 }, C), C)).toBeNull();
   });
 });
 
@@ -48,11 +47,11 @@ describe('beginShift', () => {
     const s = createStation('b1', 'campaign', C);
     s.shift = 4;
     s.chosenResponse = 'ignore';
-    const b = beginShift(s);
+    const b = beginShift({ ...s, tier: 3 }, C);
     expect(b.pendingResponse).toBe(s.deck[3]);
     expect(b.chosenResponse).toBeNull();
     s.shift = 31;
-    expect(beginShift(s).pendingResponse).toBeNull();
+    expect(beginShift(s, C).pendingResponse).toBeNull();
   });
 });
 
@@ -195,6 +194,26 @@ describe('other pinned events', () => {
   });
 });
 
+describe('event isolation from player choices', () => {
+  it('the tick-3 effect depends only on the event, the state and the roll, not on Orders spent earlier', () => {
+    for (const eventId of ['meteorShower', 'supplyDrop', 'illness', 'derelictShip']) {
+      const spent = (orders: number): StationState => {
+        const s = createStation('iso', 'campaign', C, ['evt-derelict']);
+        s.pendingResponse = eventId;
+        s.orders = orders;
+        return s;
+      };
+      const a = hook(spent(4));
+      const b = hook(spent(0));
+      expect({ ...a, orders: 0 }).toEqual({ ...b, orders: 0 });
+      expect(rollFor('iso', 1)).toBe(rollFor('iso', 1));
+      const ea = outcomeFor(eventId, null, rollFor('iso', 1), spent(4), C);
+      const eb = outcomeFor(eventId, null, rollFor('iso', 1), spent(0), C);
+      expect(ea).toEqual(eb);
+    }
+  });
+});
+
 describe('every event in content', () => {
   const s = createStation('all', 'campaign', C);
   for (const [id, def] of Object.entries(C.events)) {
@@ -256,10 +275,10 @@ describe('state stays valid after any event', () => {
             mutate(s);
             s.pendingResponse = id;
             s.chosenResponse = resp;
-            expect(validateStation(hook(s), C), `${id}/${resp}/${seed}`).toBeNull();
+            expect(validateSound(hook(s)), `${id}/${resp}/${seed}`).toBeNull();
             for (const roll of ROLLS) {
               const out = applyEffect(s, outcomeFor(id, resp, roll, s, C), C);
-              expect(validateStation(out, C), `${id}/${resp}/roll ${roll}`).toBeNull();
+              expect(validateSound(out), `${id}/${resp}/roll ${roll}`).toBeNull();
             }
           }
         }
@@ -272,7 +291,7 @@ describe('state stays valid after any event', () => {
       const s = createStation('full', 'campaign', C, ['evt-derelict']);
       s.pendingResponse = id;
       const out = resolveShift(s, C, { eventAtTick3: hook });
-      expect(validateStation(out, C), id).toBeNull();
+      expect(validateSound(out), id).toBeNull();
     }
   });
 
@@ -291,6 +310,6 @@ describe('state stays valid after any event', () => {
     while (rollFor(`cap${seed}`, s.shift) < 50) seed++;
     const won = hook({ ...s, seed: `cap${seed}` });
     expect(won.crew.length).toBe(C.tierCrew[0]);
-    expect(validateStation(won, C)).toBeNull();
+    expect(validateSound({ ...won, seed: s.seed })).toBeNull();
   });
 });

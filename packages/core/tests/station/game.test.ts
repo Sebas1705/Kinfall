@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { hashStation, validateStation } from '../../src/station/codec';
+import { hashStation } from '../../src/station/codec';
 import { STATION_CONTENT } from '../../src/station/content';
+import { validateSound } from './helpers';
 import { rollFor } from '../../src/station/events';
 import { advance, endPlan, isEnded } from '../../src/station/game';
 import { applyOrder } from '../../src/station/orders';
@@ -38,7 +39,7 @@ describe('endPlan', () => {
     expect(s.phase).toBe('report');
     expect(s.result).toBeNull();
     expect(s.report!.shift).toBe(1);
-    expect(validateStation(s, C)).toBeNull();
+    expect(validateSound(s)).toBeNull();
   });
 
   it('does not mutate its input', () => {
@@ -61,7 +62,7 @@ describe('endPlan', () => {
     const out = endPlan(s, C);
     expect(out.phase).toBe('ended');
     expect(out.result).toBe('lost');
-    expect(validateStation(out, C)).toBeNull();
+    expect(validateSound(out)).toBeNull();
   });
 
   it('loses after a second consecutive shift without air', () => {
@@ -74,7 +75,7 @@ describe('endPlan', () => {
     expect(out.noAirShifts).toBe(2);
     expect(out.phase).toBe('ended');
     expect(out.result).toBe('lost');
-    expect(validateStation(out, C)).toBeNull();
+    expect(validateSound(out)).toBeNull();
   });
 
   it('does not lose on the first shift without air', () => {
@@ -95,7 +96,23 @@ describe('endPlan', () => {
     const out = endPlan(s, C);
     expect(out.phase).toBe('ended');
     expect(out.result).toBe('won');
-    expect(validateStation(out, C)).toBeNull();
+    expect(validateSound(out)).toBeNull();
+  });
+
+  it('loses at shift 30 on tier 3 when the air has been out two shifts in a row (loss takes precedence)', () => {
+    const s = createStation('g5', 'campaign', C);
+    s.slots = s.slots.map(() => null);
+    s.crew = s.crew.map((c) => ({ ...c, slot: null }));
+    s.shift = 30;
+    s.tier = 3;
+    s.pendingResponse = null;
+    s.resources.air = 0;
+    s.noAirShifts = 1;
+    const out = endPlan(s, C);
+    expect(out.noAirShifts).toBe(2);
+    expect(out.crew.length).toBeGreaterThan(0);
+    expect(out.phase).toBe('ended');
+    expect(out.result).toBe('lost');
   });
 
   it('loses a campaign at shift 30 below tier 3', () => {
@@ -124,7 +141,7 @@ describe('endPlan', () => {
     expect(out.tier).toBe(1);
     expect(out.result).toBe('won');
     expect(out.phase).toBe('ended');
-    expect(validateStation(out, C)).toBeNull();
+    expect(validateSound(out)).toBeNull();
   });
 
   it('lists crew lost to events in the report', () => {
@@ -142,7 +159,7 @@ describe('endPlan', () => {
       expect(out.crew.some((c) => c.id === last)).toBe(false);
       expect(out.report!.lostCrew).toContain(last);
       expect(new Set(out.report!.lostCrew).size).toBe(out.report!.lostCrew.length);
-      expect(validateStation(out, C)).toBeNull();
+      expect(validateSound(out)).toBeNull();
     }
     expect(found).toBe(true);
   });
@@ -158,7 +175,7 @@ describe('advance', () => {
     expect(next.chosenResponse).toBeNull();
     expect(next.pendingResponse).toBe(next.deck[1]);
     expect(next.report).toEqual(report.report);
-    expect(validateStation(next, C)).toBeNull();
+    expect(validateSound(next)).toBeNull();
     expect(report.shift).toBe(1);
     expect(report.phase).toBe('report');
   });
@@ -190,7 +207,7 @@ describe('full runs', () => {
     expect(isEnded(last)).toBe(true);
     expect(last.result).toBe('lost');
     expect(last.shift).toBeLessThanOrEqual(30);
-    for (const s of states) expect(validateStation(s, C)).toBeNull();
+    for (const s of states) expect(validateSound(s)).toBeNull();
   });
 
   it('a do-nothing campaign terminates as lost for many seeds', () => {
@@ -207,7 +224,7 @@ describe('full runs', () => {
     expect(last.shift).toBe(12);
     expect(last.phase).toBe('ended');
     expect(last.result === 'won' || last.crew.length === 0).toBe(true);
-    for (const s of states) expect(validateStation(s, C)).toBeNull();
+    for (const s of states) expect(validateSound(s)).toBeNull();
   });
 
   it('a daily scenario never runs past shift 12', () => {

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { simulateStation } from '../../src/station/bot';
 import { deserializeStation, hashStation, serializeStation, validateStation } from '../../src/station/codec';
 import { STATION_CONTENT } from '../../src/station/content';
+import { advance, endPlan } from '../../src/station/game';
+import { applyOrder } from '../../src/station/orders';
 import { createStation } from '../../src/station/state';
 import type { StationState } from '../../src/station/state';
 
@@ -153,5 +156,116 @@ describe('station codec', () => {
       expect(() => validateStation(v, C)).not.toThrow();
       expect(validateStation(v, C)).not.toBeNull();
     }
+  });
+});
+
+describe('station codec hardening', () => {
+  const tampered = (mutate: (s: Loose) => void, make: () => StationState = base): string | null => {
+    const s = JSON.parse(JSON.stringify(make())) as Loose;
+    mutate(s);
+    return validateStation(s, C);
+  };
+  const dailyBase = (): StationState => createStation('s1', 'daily', C);
+
+  it('rejects the tampered values the engine can never produce', () => {
+    const cases: [string, (s: Loose) => void, (() => StationState)?][] = [
+      ['daily with pendingResponse derelictShip', (s) => (s.pendingResponse = 'derelictShip'), dailyBase],
+      ['campaign pendingResponse not the shift event', (s) => (s.pendingResponse = s.pendingResponse === 'solarFlare' ? 'dustCloud' : 'solarFlare')],
+      ['credits 1e300', (s) => ((s.resources as Loose).credits = 1e300)],
+      ['credits 1000', (s) => ((s.resources as Loose).credits = 1000)],
+      ['supplies unsafe integer', (s) => ((s.resources as Loose).supplies = 2 ** 53)],
+      ['nextCrewId 1e21', (s) => (s.nextCrewId = 1e21)],
+      ['nextCrewId above the bound', (s) => (s.nextCrewId = 1_000_001)],
+      ['crew id 1e21', (s) => ((s.crew as Loose[])[0]!.id = 'c1000000000000000000000')],
+      ['shift 1e21', (s) => (s.shift = 1e21)],
+      ['orders NaN-like', (s) => (s.orders = 0.5)],
+      ['edited campaign deck', (s) => ((s.deck as string[])[5] = (s.deck as string[])[5] === 'solarFlare' ? 'dustCloud' : 'solarFlare')],
+      ['swapped campaign deck', (s) => (s.deck as string[]).reverse()],
+      ['edited daily deck', (s) => ((s.deck as string[])[0] = 'dustCloud'), dailyBase],
+      ['noAirShifts 2 while live', (s) => (s.noAirShifts = 2)],
+      ['zero crew while live', (s) => (s.crew = [])],
+      ['empty seed', (s) => (s.seed = '')],
+      [
+        'report delta out of range',
+        (s) => {
+          s.phase = 'report';
+          s.report = {
+            shift: 1,
+            ticks: [],
+            eventId: null,
+            responseId: null,
+            lostCrew: [],
+            delta: { power: 1000, air: 0, supplies: 0, credits: 0 },
+          };
+        },
+      ],
+      [
+        'report delta unsafe',
+        (s) => {
+          s.phase = 'report';
+          s.report = { shift: 1, ticks: [], eventId: null, responseId: null, lostCrew: [], delta: { power: 0, air: -1e300, supplies: 0, credits: 0 } };
+        },
+      ],
+      [
+        'report tick resources above the cap',
+        (s) => {
+          s.phase = 'report';
+          s.report = {
+            shift: 1,
+            ticks: [{ tick: 1, resources: { power: 0, air: 0, supplies: 0, credits: 5000 }, offline: [] }],
+            eventId: null,
+            responseId: null,
+            lostCrew: [],
+            delta: { power: 0, air: 0, supplies: 0, credits: 0 },
+          };
+        },
+      ],
+    ];
+    for (const [name, mutate, make] of cases) {
+      expect(tampered(mutate, make), name).not.toBeNull();
+    }
+  });
+
+  it('accepts the boundary values the engine can reach', () => {
+    expect(tampered((s) => ((s.resources as Loose).credits = 999))).toBeNull();
+    expect(tampered((s) => (s.nextCrewId = 1_000_000))).toBeNull();
+    expect(tampered((s) => ((s.report as unknown) = null))).toBeNull();
+    const ended = { ...base(), phase: 'ended' as const, result: 'lost' as const, crew: [], noAirShifts: 2 };
+    expect(validateStation(ended, C)).toBeNull();
+  });
+
+  it('a null pendingResponse is only legal for a tier-gated event', () => {
+    let ungated = '';
+    for (let i = 0; ungated === ''; i++) {
+      if (C.events[createStation(`p${i}`, 'campaign', C).deck[0]!]!.minTier === 1) ungated = `p${i}`;
+    }
+    expect(tampered((s) => (s.pendingResponse = null), () => createStation(ungated, 'campaign', C))).not.toBeNull();
+    expect(tampered((s) => (s.pendingResponse = null), dailyBase)).not.toBeNull();
+  });
+
+  it('accepts every state the engine reaches while a bot plays, step by step', () => {
+    const all = ['evt-derelict', 'mod-lab', 'mod-shield'];
+    let steps = 0;
+    for (const policy of ['idle', 'random', 'steady'] as const) {
+      for (const mode of ['campaign', 'daily'] as const) {
+        for (let i = 0; i < 30; i++) {
+          const unlocks = i % 3 === 0 ? all : [];
+          const seed = `walk-${i}`;
+          const { actions } = simulateStation(seed, mode, C, policy, unlocks);
+          let s = createStation(seed, mode, C, unlocks);
+          expect(validateStation(s, C), `${policy}/${mode}/${seed} start`).toBeNull();
+          for (const a of actions) {
+            if (a.type === 'order') {
+              const r = applyOrder(s, a.order, C);
+              if (r.ok) s = r.state;
+            } else if (a.type === 'endPlan') s = endPlan(s, C);
+            else s = advance(s, C);
+            steps++;
+            expect(validateStation(s, C), `${policy}/${mode}/${seed} step ${steps}`).toBeNull();
+          }
+        }
+      }
+    }
+    expect(steps).toBeGreaterThan(1000);
   });
 });

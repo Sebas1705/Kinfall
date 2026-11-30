@@ -99,6 +99,13 @@ describe('station content', () => {
       c.events.solarFlare!.responses = [{ id: 'ignore', costCredits: 0 }];
       expect(validateStationContent(c).join('\n')).toContain('needs 2 or 3 responses');
     });
+    it('a Tier 3 hull that is not dearer than Tier 2', () => {
+      for (const hull of [[240, 240], [240, 120]] as [number, number][]) {
+        const c = copy();
+        c.hullCost = hull;
+        expect(validateStationContent(c).join(' ')).toContain('hullCost[1]');
+      }
+    });
     it('garbage without throwing', () => {
       for (const g of [null, 5, 'x', [], {}]) {
         expect(validateStationContent(g as unknown as StationContent).length).toBeGreaterThan(0);

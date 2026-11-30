@@ -94,13 +94,13 @@ function crewPhase(state: StationState, online: Set<number>): void {
   state.slots.forEach((m, slot) => {
     if (m && m.moduleId === 'habitat' && online.has(slot)) comfort += m.level;
   });
+  // Comfort only helps while air and supplies are sufficient, so a starving station keeps losing morale.
+  const comfortNow = airShort || suppliesShort ? 0 : comfort;
   for (const c of state.crew) {
     let morale = c.morale;
     if (airShort) morale -= AIR_PENALTY;
     if (suppliesShort) morale -= SUPPLIES_PENALTY;
-    // Comfort applies after consumption; clamp between so a 0 is only undone by habitat if it truly lifts it.
-    morale = clamp(morale, 0, 100) + comfort;
-    c.morale = clamp(morale, 0, 100);
+    c.morale = clamp(morale + comfortNow, 0, 100);
   }
 }
 

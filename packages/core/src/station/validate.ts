@@ -56,6 +56,8 @@ export function validateStationContent(c: StationContent): string[] {
   const hull = list(root.hullCost);
   if (hull.length !== 2 || !hull.every((h) => isInt(h) && num(h) > 0)) {
     errs.push('hullCost must be two positive integers');
+  } else if (num(hull[1]) <= num(hull[0])) {
+    errs.push('hullCost[1] (Tier 3) must be greater than hullCost[0] (Tier 2)');
   }
 
   const modules = obj(root.modules);

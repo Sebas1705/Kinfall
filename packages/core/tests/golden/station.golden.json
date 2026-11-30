@@ -150,21 +150,21 @@
     ]
   },
   {
-    "seed": "golden-11",
+    "seed": "golden-28",
     "mode": "daily",
     "policy": "random",
     "actions": [
       {
-        "type": "order",
-        "order": {
-          "type": "respond",
-          "responseId": "ignore"
-        }
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
       },
       {
         "type": "order",
         "order": {
-          "type": "upgrade",
+          "type": "assign",
+          "crewId": "c3",
           "slot": 4
         }
       },
@@ -177,15 +177,25 @@
       {
         "type": "order",
         "order": {
-          "type": "respond",
-          "responseId": "ignore"
+          "type": "build",
+          "slot": 7,
+          "moduleId": "greenhouse"
         }
       },
       {
-        "type": "endPlan"
+        "type": "order",
+        "order": {
+          "type": "respond",
+          "responseId": "treat"
+        }
       },
       {
-        "type": "continue"
+        "type": "order",
+        "order": {
+          "type": "assign",
+          "crewId": "c3",
+          "slot": 0
+        }
       },
       {
         "type": "order",
@@ -196,20 +206,6 @@
         }
       },
       {
-        "type": "order",
-        "order": {
-          "type": "build",
-          "slot": 6,
-          "moduleId": "workshop"
-        }
-      },
-      {
-        "type": "endPlan"
-      },
-      {
-        "type": "continue"
-      },
-      {
         "type": "endPlan"
       },
       {
@@ -219,23 +215,15 @@
         "type": "order",
         "order": {
           "type": "respond",
-          "responseId": "reboot"
+          "responseId": "ignore"
         }
       },
       {
         "type": "order",
         "order": {
           "type": "assign",
-          "crewId": "c1",
-          "slot": 0
-        }
-      },
-      {
-        "type": "order",
-        "order": {
-          "type": "assign",
-          "crewId": "c3",
-          "slot": 6
+          "crewId": "c2",
+          "slot": 2
         }
       },
       {
@@ -256,35 +244,16 @@
         "type": "order",
         "order": {
           "type": "assign",
-          "crewId": "c1",
-          "slot": 2
+          "crewId": "c2",
+          "slot": 0
         }
-      },
-      {
-        "type": "endPlan"
-      },
-      {
-        "type": "continue"
-      },
-      {
-        "type": "endPlan"
-      },
-      {
-        "type": "continue"
       },
       {
         "type": "order",
         "order": {
           "type": "assign",
-          "crewId": "c3",
+          "crewId": "c2",
           "slot": 1
-        }
-      },
-      {
-        "type": "order",
-        "order": {
-          "type": "respond",
-          "responseId": "mediate"
         }
       },
       {
@@ -304,35 +273,6 @@
       {
         "type": "order",
         "order": {
-          "type": "assign",
-          "crewId": "c3",
-          "slot": 6
-        }
-      },
-      {
-        "type": "order",
-        "order": {
-          "type": "assign",
-          "crewId": "c3",
-          "slot": 3
-        }
-      },
-      {
-        "type": "endPlan"
-      },
-      {
-        "type": "continue"
-      },
-      {
-        "type": "order",
-        "order": {
-          "type": "repair",
-          "slot": 0
-        }
-      },
-      {
-        "type": "order",
-        "order": {
           "type": "respond",
           "responseId": "ignore"
         }
@@ -340,8 +280,17 @@
       {
         "type": "order",
         "order": {
-          "type": "repair",
-          "slot": 2
+          "type": "assign",
+          "crewId": "c3",
+          "slot": null
+        }
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "assign",
+          "crewId": "c3",
+          "slot": 7
         }
       },
       {
@@ -355,8 +304,78 @@
         "order": {
           "type": "assign",
           "crewId": "c1",
+          "slot": null
+        }
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "respond",
+          "responseId": "patch"
+        }
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "repair",
           "slot": 0
         }
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "assign",
+          "crewId": "c2",
+          "slot": 3
+        }
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "assign",
+          "crewId": "c3",
+          "slot": 3
+        }
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "assign",
+          "crewId": "c2",
+          "slot": 2
+        }
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "mode",
+          "slot": 7,
+          "mode": "oxygen"
+        }
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
       },
       {
         "type": "order",
@@ -370,8 +389,16 @@
         "type": "order",
         "order": {
           "type": "assign",
-          "crewId": "c3",
-          "slot": 2
+          "crewId": "c1",
+          "slot": 7
+        }
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "assign",
+          "crewId": "c2",
+          "slot": 7
         }
       },
       {
@@ -381,10 +408,33 @@
         "type": "continue"
       },
       {
+        "type": "order",
+        "order": {
+          "type": "assign",
+          "crewId": "c2",
+          "slot": 0
+        }
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "respond",
+          "responseId": "ignore"
+        }
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "assign",
+          "crewId": "c3",
+          "slot": 1
+        }
+      },
+      {
         "type": "endPlan"
       }
     ],
-    "finalHash": "be41a90147fe4ee0",
+    "finalHash": "bd4489bc1b987033",
     "result": "won",
     "score": 1550,
     "tags": [
@@ -605,7 +655,7 @@
         "type": "endPlan"
       }
     ],
-    "finalHash": "c4628bc394f29347",
+    "finalHash": "e23eefb7adae58f8",
     "result": "lost",
     "score": 1050,
     "tags": [
@@ -838,25 +888,6 @@
         "type": "continue"
       },
       {
-        "type": "order",
-        "order": {
-          "type": "respond",
-          "responseId": "isolate"
-        }
-      },
-      {
-        "type": "endPlan"
-      },
-      {
-        "type": "continue"
-      },
-      {
-        "type": "endPlan"
-      },
-      {
-        "type": "continue"
-      },
-      {
         "type": "endPlan"
       },
       {
@@ -882,11 +913,16 @@
         "type": "continue"
       },
       {
-        "type": "order",
-        "order": {
-          "type": "repair",
-          "slot": 0
-        }
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
       },
       {
         "type": "order",
@@ -894,6 +930,31 @@
           "type": "respond",
           "responseId": "patch"
         }
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "respond",
+          "responseId": "welcome"
+        }
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
       },
       {
         "type": "endPlan"
@@ -924,38 +985,6 @@
         "type": "order",
         "order": {
           "type": "respond",
-          "responseId": "isolate"
-        }
-      },
-      {
-        "type": "endPlan"
-      },
-      {
-        "type": "continue"
-      },
-      {
-        "type": "order",
-        "order": {
-          "type": "respond",
-          "responseId": "welcome"
-        }
-      },
-      {
-        "type": "endPlan"
-      },
-      {
-        "type": "continue"
-      },
-      {
-        "type": "endPlan"
-      },
-      {
-        "type": "continue"
-      },
-      {
-        "type": "order",
-        "order": {
-          "type": "respond",
           "responseId": "patch"
         }
       },
@@ -963,9 +992,9 @@
         "type": "endPlan"
       }
     ],
-    "finalHash": "40c9d02653c6f787",
+    "finalHash": "06d7ca4ec67584b4",
     "result": "lost",
-    "score": 3401,
+    "score": 3403,
     "tags": [
       "result:lost",
       "tier:1",
@@ -1074,35 +1103,8 @@
       {
         "type": "order",
         "order": {
-          "type": "respond",
-          "responseId": "ignore"
-        }
-      },
-      {
-        "type": "order",
-        "order": {
           "type": "assign",
           "crewId": "c2",
-          "slot": 7
-        }
-      },
-      {
-        "type": "endPlan"
-      },
-      {
-        "type": "continue"
-      },
-      {
-        "type": "order",
-        "order": {
-          "type": "respond",
-          "responseId": "repair"
-        }
-      },
-      {
-        "type": "order",
-        "order": {
-          "type": "repair",
           "slot": 7
         }
       },
@@ -1115,9 +1117,146 @@
         }
       },
       {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "assign",
+          "crewId": "c2",
+          "slot": 4
+        }
+      },
+      {
         "type": "order",
         "order": {
           "type": "repair",
+          "slot": 0
+        }
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "upgrade",
+          "slot": 1
+        }
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "assign",
+          "crewId": "c1",
+          "slot": null
+        }
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "respond",
+          "responseId": "ignore"
+        }
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "assign",
+          "crewId": "c2",
+          "slot": 0
+        }
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "assign",
+          "crewId": "c2",
+          "slot": 4
+        }
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "assign",
+          "crewId": "c2",
+          "slot": 0
+        }
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "assign",
+          "crewId": "c1",
+          "slot": 3
+        }
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "assign",
+          "crewId": "c3",
+          "slot": 7
+        }
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "assign",
+          "crewId": "c2",
+          "slot": 1
+        }
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "respond",
+          "responseId": "reboot"
+        }
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "assign",
+          "crewId": "c2",
+          "slot": 7
+        }
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "assign",
+          "crewId": "c3",
           "slot": 2
         }
       },
@@ -1134,45 +1273,100 @@
         "type": "continue"
       },
       {
-        "type": "order",
-        "order": {
-          "type": "repair",
-          "slot": 0
-        }
-      },
-      {
         "type": "endPlan"
-      },
-      {
-        "type": "continue"
-      },
+      }
+    ],
+    "finalHash": "e11425cf2862350a",
+    "result": "lost",
+    "score": 1403,
+    "tags": [
+      "result:lost",
+      "tier:1",
+      "mode:campaign"
+    ]
+  },
+  {
+    "seed": "golden-133",
+    "mode": "campaign",
+    "policy": "steady",
+    "actions": [
       {
         "type": "order",
         "order": {
           "type": "assign",
           "crewId": "c1",
-          "slot": null
+          "slot": 0
         }
-      },
-      {
-        "type": "order",
-        "order": {
-          "type": "respond",
-          "responseId": "ignore"
-        }
-      },
-      {
-        "type": "endPlan"
-      },
-      {
-        "type": "continue"
       },
       {
         "type": "order",
         "order": {
           "type": "assign",
           "crewId": "c2",
-          "slot": 0
+          "slot": 2
+        }
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "assign",
+          "crewId": "c3",
+          "slot": 3
+        }
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "build",
+          "slot": 5,
+          "moduleId": "docking"
+        }
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "respond",
+          "responseId": "mediate"
+        }
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "respond",
+          "responseId": "welcome"
+        }
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "assign",
+          "crewId": "c4",
+          "slot": 5
+        }
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "respond",
+          "responseId": "barter"
         }
       },
       {
@@ -1183,14 +1377,255 @@
       },
       {
         "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "respond",
+          "responseId": "trade"
+        }
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "respond",
+          "responseId": "mediate"
+        }
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "recruit",
+          "role": "engineer"
+        }
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "upgrade",
+          "slot": 2
+        }
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "respond",
+          "responseId": "trade"
+        }
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "respond",
+          "responseId": "claim"
+        }
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "upgrade",
+          "slot": 5
+        }
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "upgrade",
+          "slot": 5
+        }
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "build",
+          "slot": 6,
+          "moduleId": "solar"
+        }
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "respond",
+          "responseId": "mediate"
+        }
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "hull"
+        }
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "respond",
+          "responseId": "patch"
+        }
+      },
+      {
+        "type": "endPlan"
+      },
+      {
+        "type": "continue"
+      },
+      {
+        "type": "order",
+        "order": {
+          "type": "respond",
+          "responseId": "seal"
+        }
+      },
+      {
+        "type": "endPlan"
       }
     ],
-    "finalHash": "3a4e43744fc56ac6",
+    "finalHash": "f1d52d4132a9bc42",
     "result": "lost",
-    "score": 1352,
+    "score": 3554,
     "tags": [
       "result:lost",
-      "tier:1",
+      "tier:2",
       "mode:campaign"
     ]
   },
@@ -1259,7 +1694,7 @@
         "type": "endPlan"
       }
     ],
-    "finalHash": "82c14a2fee0014fa",
+    "finalHash": "6b8d8eeac0fb7f93",
     "result": "lost",
     "score": 551,
     "tags": [
@@ -1333,7 +1768,7 @@
         "type": "endPlan"
       }
     ],
-    "finalHash": "a734144b01880100",
+    "finalHash": "b9d87f475c88d730",
     "result": "lost",
     "score": 550,
     "tags": [

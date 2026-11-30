@@ -65,18 +65,29 @@ describe('simulateStation', () => {
     }
   });
 
-  it('unlocks change a campaign start only through the stored unlocks field, and never a daily run', () => {
+  it('an unknown unlock id gates nothing and only changes the stored unlocks field', () => {
     const none = simulateStation('unlock-seed', 'campaign', STATION_CONTENT, 'idle', []);
     const some = simulateStation('unlock-seed', 'campaign', STATION_CONTENT, 'idle', ['x']);
-    expect(none.state.unlocks).toEqual([]);
     expect(some.state.unlocks).toEqual(['x']);
-    // An unknown unlock id gates nothing, so the two runs are identical apart from that field.
-    expect(hashStation(some.state)).not.toBe(hashStation(none.state));
     expect({ ...some.state, unlocks: [] }).toEqual(none.state);
+  });
+
+  it('the real evt-derelict unlock changes the campaign deck and pool but never a daily run', () => {
+    const decks = (unlocks: string[]): string[][] =>
+      seeds(40, 'unlock').map((seed) => simulateStation(seed, 'campaign', STATION_CONTENT, 'idle', unlocks).state.deck);
+    const none = decks([]);
+    const some = decks(['evt-derelict']);
+    expect(none.flat()).not.toContain('derelictShip');
+    expect(some.flat()).toContain('derelictShip');
+    expect(some).not.toEqual(none);
+    const idle = simulateStation('unlock-seed', 'campaign', STATION_CONTENT, 'idle', ['evt-derelict']);
+    expect(idle.state.unlocks).toEqual(['evt-derelict']);
+    expect(hashStation(idle.state)).not.toBe(hashStation(simulateStation('unlock-seed', 'campaign', STATION_CONTENT, 'idle', []).state));
 
     const dailyNone = simulateStation('unlock-seed', 'daily', STATION_CONTENT, 'steady', []);
-    const dailySome = simulateStation('unlock-seed', 'daily', STATION_CONTENT, 'steady', ['x']);
+    const dailySome = simulateStation('unlock-seed', 'daily', STATION_CONTENT, 'steady', ['evt-derelict', 'x']);
     expect(dailySome.actions).toEqual(dailyNone.actions);
+    expect(dailySome.state.deck).toEqual(dailyNone.state.deck);
     expect(hashStation(dailySome.state)).toBe(hashStation(dailyNone.state));
   });
 });

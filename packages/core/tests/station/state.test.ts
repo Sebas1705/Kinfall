@@ -14,7 +14,7 @@ describe('createStation', () => {
     expect(s.phase).toBe('plan');
     expect(s.tier).toBe(1);
     expect(s.deck.length).toBe(30);
-    expect(s.pendingResponse).toBe(s.deck[0]);
+    expect(s.pendingResponse).toBe(C.events[s.deck[0]!]!.minTier > 1 ? null : s.deck[0]);
     expect(s.chosenResponse).toBeNull();
     expect(s.crew.map((c) => c.id)).toEqual(['c1', 'c2', 'c3']);
     expect(s.crew.every((c) => c.morale === 70 && c.slot === null)).toBe(true);
@@ -57,6 +57,16 @@ describe('createStation', () => {
     expect(validateStation(createStation('s', 'campaign', C, ['x']), C)).toBeNull();
     expect(validateStation(createStation('s', 'campaign', C, []), C)).toBeNull();
     expect(validateStation(createStation('s', 'campaign', C, ['mod-lab', 'evt-derelict']), C)).toBeNull();
+  });
+
+  it('drops empty unlock ids, dedupes and sorts, and every built state validates', () => {
+    const s = createStation('s', 'campaign', C, ['', 'mod-lab', 'a', 'a', '']);
+    expect(s.unlocks).toEqual(['a', 'mod-lab']);
+    for (const unlocks of [[], [''], ['', ''], ['b', 'a', ''], ['mod-lab', 'mod-shield', 'evt-derelict']]) {
+      for (const mode of ['campaign', 'daily'] as const) {
+        expect(validateStation(createStation('s', mode, C, unlocks), C), `${mode} ${unlocks.join(',')}`).toBeNull();
+      }
+    }
   });
 
   it('does not alias the content', () => {

@@ -1,6 +1,6 @@
 import { canonicalize, fnv1a64 } from '../sim/codec';
-import { isInt, isRecord, unknownKey } from '../sim/guards';
-import { ORDERS_PER_SHIFT, SLOT_COUNT } from './state';
+import { isRecord, unknownKey } from '../sim/guards';
+import { buildDeck, ORDERS_PER_SHIFT, SLOT_COUNT } from './state';
 import type { StationState } from './state';
 import type { StationContent } from './types';
 
@@ -30,7 +30,14 @@ const CREW_KEYS = ['id', 'role', 'morale', 'slot'] as const;
 const REPORT_KEYS = ['shift', 'ticks', 'eventId', 'responseId', 'lostCrew', 'delta'] as const;
 const TICK_KEYS = ['tick', 'resources', 'offline'] as const;
 const ROLES = ['engineer', 'botanist', 'medic', 'pilot'];
+const RESOURCE_MAX = 999;
+const MAX_CREW_ID = 1_000_000;
 const CREW_ID = /^c([1-9][0-9]*)$/;
+
+/** Integers in the JS safe range only (rejects 1e21, 1e300, NaN and fractions). */
+function isInt(v: unknown): v is number {
+  return typeof v === 'number' && Number.isSafeInteger(v);
+}
 
 function has(o: object, k: string): boolean {
   return Object.prototype.hasOwnProperty.call(o, k);
@@ -52,7 +59,8 @@ function validateResources(r: unknown, where: string, allowNegative: boolean): s
   for (const k of RESOURCE_KEYS) {
     const v = r[k];
     if (!isInt(v)) return `${where}.${k} must be an integer`;
-    if (!allowNegative && v < 0) return `${where}.${k} must not be negative`;
+    if (!allowNegative && (v < 0 || v > RESOURCE_MAX)) return `${where}.${k} must be between 0 and ${RESOURCE_MAX}`;
+    if (allowNegative && (v < -RESOURCE_MAX || v > RESOURCE_MAX)) return `${where}.${k} must be between -${RESOURCE_MAX} and ${RESOURCE_MAX}`;
   }
   return null;
 }
@@ -97,7 +105,7 @@ function check(s: unknown, content: StationContent): string | null {
   if (extra) return extra;
   for (const k of STATE_KEYS) if (!has(s, k)) return `state.${k} is missing`;
   if (s.version !== 1) return 'state.version must be 1';
-  if (typeof s.seed !== 'string') return 'state.seed must be a string';
+  if (typeof s.seed !== 'string' || s.seed.length === 0) return 'state.seed must be a non-empty string';
   if (s.mode !== 'campaign' && s.mode !== 'daily') return 'state.mode must be "campaign" or "daily"';
   const scenario = content.scenarios[s.mode];
 
@@ -160,24 +168,31 @@ function check(s: unknown, content: StationContent): string | null {
       }
     }
   }
-  if (!isInt(s.nextCrewId) || s.nextCrewId <= maxId) return 'state.nextCrewId must exceed every crew id';
+  if (!isInt(s.nextCrewId) || s.nextCrewId <= maxId || s.nextCrewId > MAX_CREW_ID) {
+    return `state.nextCrewId must exceed every crew id and be at most ${MAX_CREW_ID}`;
+  }
+  if (s.crew.length === 0 && s.phase !== 'ended') return 'state.crew may only be empty once the run has ended';
 
   if (!isInt(s.orders) || s.orders < 0 || s.orders > ORDERS_PER_SHIFT) return `state.orders must be 0..${ORDERS_PER_SHIFT}`;
 
   if (!isStringArray(s.deck) || s.deck.length !== scenario.shifts) return 'state.deck must have one id per scenario shift';
   for (let i = 0; i < s.deck.length; i++) {
-    const id = s.deck[i]!;
-    if (!has(content.events, id)) return `state.deck[${i}] has unknown event id ${JSON.stringify(id)}`;
-    const gate = content.events[id]!.unlock;
-    if (gate !== undefined && !unlocks.includes(gate)) return `state.deck[${i}] event is not unlocked`;
+    if (!has(content.events, s.deck[i]!)) return `state.deck[${i}] has unknown event id ${JSON.stringify(s.deck[i])}`;
   }
-  if (scenario.deck !== null && s.deck.join('|') !== scenario.deck.join('|')) {
-    return 'state.deck does not match the scenario deck';
+  // The deck is fixed at creation: it must be exactly what the seed, mode and unlocks produce.
+  if (s.deck.join('|') !== buildDeck(s.seed, s.mode, content, unlocks).join('|')) {
+    return 'state.deck does not match the deck for this seed, mode and unlocks';
   }
 
+  // The pending event is the shift's deck event, or null when its minTier was above the hull tier when the shift
+  // began. The tier only grows within a shift, so null needs a gated event (minTier > 1) and a non-null event
+  // can never be above the current tier.
   const pending = s.pendingResponse;
-  if (pending !== null && (typeof pending !== 'string' || !has(content.events, pending))) {
-    return 'state.pendingResponse must be null or a known event id';
+  const due = content.events[s.deck[s.shift - 1]!]!;
+  if (pending === null) {
+    if (due.minTier <= 1) return 'state.pendingResponse is null but the shift event is not tier-gated';
+  } else if (pending !== due.id || due.minTier > tier) {
+    return 'state.pendingResponse must be the shift event of the deck (and not above the hull tier) or null';
   }
   if (s.chosenResponse !== null) {
     if (typeof s.chosenResponse !== 'string' || typeof pending !== 'string') return 'state.chosenResponse requires a pending event';
@@ -185,6 +200,7 @@ function check(s: unknown, content: StationContent): string | null {
     if (!ev.responses.some((r) => r.id === s.chosenResponse)) return 'state.chosenResponse is not a response of the pending event';
   }
   if (!isInt(s.noAirShifts) || s.noAirShifts < 0 || s.noAirShifts > 2) return 'state.noAirShifts must be 0..2';
+  if (s.noAirShifts >= 2 && s.phase !== 'ended') return 'state.noAirShifts of 2 means the run has ended';
 
   if (s.report !== null) {
     const rp = validateReport(s.report, content);

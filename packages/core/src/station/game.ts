@@ -59,5 +59,5 @@ export function advance(state: StationState, content: StationContent): StationSt
   s.phase = 'plan';
   s.orders = ORDERS_PER_SHIFT;
   s.chosenResponse = null;
-  return beginShift(s);
+  return beginShift(s, content);
 }

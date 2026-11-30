@@ -65,7 +65,8 @@ export const SLOT_COUNT = 20;
 export const ORDERS_PER_SHIFT = 4;
 export const START_MORALE = 70;
 
-function buildDeck(seed: string, mode: 'campaign' | 'daily', content: StationContent, unlocks: string[]): string[] {
+/** The campaign deck is drawn once at creation; unlock-gated events join the pool only when owned. */
+export function buildDeck(seed: string, mode: 'campaign' | 'daily', content: StationContent, unlocks: string[]): string[] {
   const scenario = content.scenarios[mode];
   if (scenario.deck !== null) return [...scenario.deck];
   const pool = Object.keys(content.events)
@@ -92,6 +93,16 @@ function buildDeck(seed: string, mode: 'campaign' | 'daily', content: StationCon
   return deck;
 }
 
+/**
+ * The event announced for `shift` when it starts at `tier`: `deck[shift - 1]`, or null when the deck is over or the
+ * event needs a higher hull tier (a gated event does not fire; the deck itself never depends on choices).
+ */
+export function eventForShift(deck: string[], shift: number, tier: number, content: StationContent): string | null {
+  const id = deck[shift - 1];
+  if (id === undefined || !Object.prototype.hasOwnProperty.call(content.events, id)) return null;
+  return content.events[id]!.minTier > tier ? null : id;
+}
+
 export function createStation(
   seed: string,
   mode: 'campaign' | 'daily',
@@ -99,7 +110,7 @@ export function createStation(
   unlocks: string[] = [],
 ): StationState {
   const scenario = content.scenarios[mode];
-  const owned = mode === 'daily' ? [] : [...new Set(unlocks)].sort();
+  const owned = mode === 'daily' ? [] : [...new Set(unlocks.filter((u) => u.length > 0))].sort();
   const slots: (ModuleInst | null)[] = [];
   for (let i = 0; i < SLOT_COUNT; i++) slots.push(null);
   for (const sm of scenario.startModules) {
@@ -131,7 +142,7 @@ export function createStation(
     crew,
     orders: ORDERS_PER_SHIFT,
     deck,
-    pendingResponse: deck[0] ?? null,
+    pendingResponse: eventForShift(deck, 1, 1, content),
     chosenResponse: null,
     noAirShifts: 0,
     report: null,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { hashStation, validateStation } from '../../src/station/codec';
+import { hashStation } from '../../src/station/codec';
 import { STATION_CONTENT } from '../../src/station/content';
+import { validateSound } from './helpers';
 import { applyOrder, crewCapacity, moduleCrew } from '../../src/station/orders';
 import type { Order } from '../../src/station/orders';
 import { createStation } from '../../src/station/state';
@@ -32,7 +33,7 @@ describe('build', () => {
     expect(s.orders).toBe(4);
     expect(r.state.orders).toBe(3);
     expect(r.state.slots[5]).toEqual({ moduleId: 'cargo', level: 1, health: 100, mode: null });
-    expect(validateStation(r.state, C)).toBeNull();
+    expect(validateSound(r.state)).toBeNull();
     expect(s.slots[5]).toBeNull();
   });
   it('first mode becomes the default mode', () => {
@@ -194,7 +195,7 @@ describe('hull', () => {
     expect(r.state.tier).toBe(2);
     expect(r.state.resources.credits).toBe(1000 - C.hullCost[0]);
     expect(r.state.orders).toBe(3);
-    expect(validateStation(r.state, C)).toBeNull();
+    expect(validateSound(r.state)).toBeNull();
   });
   it('needs 2 level-2 modules, enough crew and credits for tier 2', () => {
     const a = ready();
@@ -236,7 +237,7 @@ describe('recruit', () => {
     expect(r.state.crew.at(-1)).toEqual({ id: 'c4', role: 'pilot', morale: 60, slot: null });
     expect(r.state.nextCrewId).toBe(5);
     expect(r.state.resources.credits).toBe(970);
-    expect(validateStation(r.state, C)).toBeNull();
+    expect(validateSound(r.state)).toBeNull();
   });
   it('rejects without docking, offline docking, at capacity, no credits, bad role', () => {
     rejected(rich(), { type: 'recruit', role: 'pilot' });
@@ -266,7 +267,7 @@ describe('respond', () => {
     expect(r.state.chosenResponse).toBe(resp.id);
     expect(r.state.resources.credits).toBe(1000 - resp.costCredits);
     expect(r.state.orders).toBe(3);
-    expect(validateStation(r.state, C)).toBeNull();
+    expect(validateSound(r.state)).toBeNull();
   });
   it('rejects a response of another event, a second response, no pending event, too poor', () => {
     rejected(pending(), { type: 'respond', responseId: 'rescue' });
