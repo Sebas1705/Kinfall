@@ -19,7 +19,9 @@
     "golden:update": "node packages/core/scripts/run-ts.mjs scripts/update-golden.ts",
     "golden:runs": "node packages/core/scripts/run-ts.mjs scripts/update-run-golden.ts",
     "golden:art": "node packages/core/scripts/run-ts.mjs scripts/update-art-golden.ts",
+    "golden:station": "node packages/core/scripts/run-ts.mjs scripts/update-station-golden.ts",
     "bots": "node packages/core/scripts/run-ts.mjs scripts/run-bots.ts",
+    "bots:station": "node packages/core/scripts/run-ts.mjs scripts/run-station-bots.ts",
     "art:preview": "node packages/core/scripts/run-ts.mjs scripts/preview-art.ts"
   },
   "devDependencies": {
