@@ -216,4 +216,24 @@ describe('resolveShift', () => {
       expect(r).not.toBe(s);
     }
   });
+
+  it('supplies need is one per two crew rounded up', () => {
+    const need = (n: number) => {
+      const s = bare();
+      for (let i = 0; i < n; i++) s.crew.push({ id: `c${i + 1}`, role: 'engineer', morale: 100, slot: null });
+      return 100 - resolveShift(s, C).report!.ticks[0]!.resources.supplies;
+    };
+    expect([need(1), need(2), need(3)]).toEqual([1, 1, 2]);
+  });
+
+  it('a member driven to morale 0 mid-shift but lifted by an online habitat survives', () => {
+    const s = bare();
+    put(s, 0, 'reactor');
+    put(s, 1, 'habitat', 1);
+    s.resources.air = 0;
+    s.crew = [{ id: 'c1', role: 'engineer', morale: 5, slot: null }];
+    const r = resolveShift(s, C);
+    expect(r.report!.lostCrew).toEqual([]);
+    expect(r.crew[0]!.morale).toBeGreaterThan(0);
+  });
 });

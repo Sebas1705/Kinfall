@@ -85,7 +85,7 @@ function productionPhase(state: StationState, content: StationContent, online: S
 function crewPhase(state: StationState, online: Set<number>): void {
   const n = state.crew.length;
   const airNeed = n;
-  const suppliesNeed = Math.ceil(n / 2);
+  const suppliesNeed = Math.floor((n + 1) / 2);
   const airShort = state.resources.air < airNeed;
   const suppliesShort = state.resources.supplies < suppliesNeed;
   state.resources.air = Math.max(0, state.resources.air - airNeed);
