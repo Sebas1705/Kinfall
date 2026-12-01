@@ -74,12 +74,12 @@ export interface StationEndModel {
 // Content ids build their key at the call site; tests keep the content tables and the string tables in step.
 const moduleName = (id: ModuleId): string => t(`station.module.${id}.name` as StationStringKey);
 const roleName = (role: CrewRole): string => t(`station.role.${role}` as StationStringKey);
-/** A crew member's name for the player: the role, plus a number among crew of the same role when there are several (ids are never shown). */
+/** A crew member's name for the player: the role, plus a number when several crew share a role. The number is the id's own numeric suffix, so losing a crew member never renumbers the others (the id itself is never shown). */
 function crewName(state: StationState, id: string): string {
   const c = state.crew.find((x) => x.id === id);
   if (!c) return '';
   const same = state.crew.filter((x) => x.role === c.role);
-  return same.length > 1 ? `${roleName(c.role)} ${same.indexOf(c) + 1}` : roleName(c.role);
+  return same.length > 1 ? `${roleName(c.role)} ${/\d+$/.exec(c.id)?.[0] ?? same.indexOf(c) + 1}` : roleName(c.role);
 }
 const resourceName = (id: ResourceId): string => t(`station.resource.${id}` as StationStringKey);
 const modeName = (mode: string): string => t(`station.mode.${mode}` as StationStringKey);

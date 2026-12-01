@@ -266,13 +266,25 @@ describe('slot labels and fallbacks', () => {
     const slot = s.slots.findIndex((m) => m !== null);
     const labels = slotActions(s, C, slot).filter((a) => a.order.type === 'assign').map((a) => a.label);
     expect(labels.length).toBeGreaterThan(2);
-    for (const l of labels) expect(l).not.toMatch(/cd+/);
+    for (const l of labels) expect(l).not.toMatch(/\bc\d+\b/);
     expect(labels).toContain('Assign Engineer 1');
-    expect(labels).toContain('Assign Engineer 2');
+    expect(labels).toContain('Assign Engineer 9');
     expect(labels).toContain('Assign Botanist');
     const crew = buildStationModel(s, C).crew.map((c) => c.label);
-    expect(crew).toContain('Engineer 2, morale 60');
+    expect(crew).toContain('Engineer 9, morale 60');
     expect(crew).toContain('Botanist, morale 70');
+  });
+
+  it('keeps the number of a crew member when another one of the role is lost', () => {
+    setLang('en');
+    const s = createStation('stable', 'campaign', C);
+    s.crew.push({ id: 'c9', role: 'engineer', morale: 60, slot: null }, { id: 'c10', role: 'engineer', morale: 60, slot: null });
+    const before = buildStationModel(s, C).crew.map((c) => c.label);
+    expect(before).toContain('Engineer 9, morale 60');
+    s.crew = s.crew.filter((c) => c.id !== 'c1');
+    const after = buildStationModel(s, C).crew.map((c) => c.label);
+    expect(after).toContain('Engineer 9, morale 60');
+    expect(after).toContain('Engineer 10, morale 60');
   });
 
   it('offers assigning a crew member who works in another slot, and it is accepted', () => {
