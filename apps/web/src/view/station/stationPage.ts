@@ -1,7 +1,8 @@
-// The station page. Everything the station needs (its strings, content, controller and, in the
-// following tasks, its screens and CSS) lives behind this module, which runPage imports lazily, so
-// the initial bundle carries none of it. This first cut renders only the screen headings: the
-// screens themselves arrive in the next task.
+// The station page. Everything the station needs (its strings, content, controller, screens and CSS)
+// lives behind this module, which runPage imports lazily, so the initial bundle carries none of it.
+// It adapts the controller's StationUi port to the DOM screens and the shared router.
+import type { EndModel } from '@kinfall/core/models/end';
+import type { StationEndModel } from '@kinfall/core/models/station';
 import { createStationController } from '@kinfall/core/models/stationController';
 import type { StationUi } from '@kinfall/core/models/stationController';
 import { registerStrings, t } from '@kinfall/core/platform/i18n';
@@ -10,7 +11,15 @@ import { stationEn, stationEs } from '@kinfall/core/platform/strings.station';
 import { STATION_CONTENT } from '@kinfall/core/station/content';
 import type { Router } from '../router';
 import { randomSeed } from '../screens/title';
+import { renderEnd } from '../screens/end';
+import { confirmInline, el } from '../screens/dom';
 import { byId } from '../settings';
+import { renderShift, stopShift } from './shiftScreen';
+import { closeStationSheet, renderStation } from './stationScreen';
+import type { StationHandlers } from './stationScreen';
+// Inlined and injected when the page starts (as the art does): a plain CSS import would put a stylesheet
+// preload map in the initial bundle, which has no room for it.
+import stationCss from './station.css?inline';
 
 /**
  * What the page needs from the run page: the router, the live region and the storage. It finds its
@@ -35,14 +44,27 @@ export interface StationHandle {
   leave(): void;
 }
 
+/** Adds the station stylesheet once. */
+function installStyles(): void {
+  if (document.getElementById('station-css')) return;
+  const style = document.createElement('style');
+  style.id = 'station-css';
+  style.textContent = stationCss;
+  document.head.append(style);
+}
+
 function heading(text: string): HTMLElement {
-  const h = document.createElement('h2');
-  h.textContent = text;
-  return h;
+  return el('h2', { class: 'screen-heading', 'data-screen-heading': true, tabindex: '-1' }, text);
+}
+
+/** The shared end screen takes Kinfall's EndModel; the station's score terms become its stats. */
+function toEndModel(m: StationEndModel): EndModel {
+  return { result: m.result, title: m.title, score: m.score, stats: m.lines.map((l) => ({ label: l.label, value: Number(l.value) })) };
 }
 
 export async function startStationPage(host: StationHost): Promise<StationHandle> {
   registerStrings(stationEn, stationEs);
+  installStyles();
   const stationSection = byId('screen-station');
   const shiftSection = byId('screen-shift');
   const endSection = byId('screen-end');
@@ -68,8 +90,8 @@ export async function startStationPage(host: StationHost): Promise<StationHandle
   // "Games" (back to the hub) is offered on the station and its end screen, never on the shift report.
   const games = byId<HTMLButtonElement>('hud-games');
   let active = false;
-  const goto = (id: 'station' | 'shift' | 'end', opts?: { focus: boolean }) => {
-    host.router.show(id, undefined, opts);
+  const goto = (id: 'station' | 'shift' | 'end', opts?: { focus: boolean }, focusSelector?: string) => {
+    host.router.show(id, focusSelector, opts);
     games.hidden = id === 'shift';
     // The router already refreshed the layout; the button changed after that, so ask once more.
     window.dispatchEvent(new Event('resize'));
@@ -78,33 +100,56 @@ export async function startStationPage(host: StationHost): Promise<StationHandle
   // A corrupt save leaves the controller without a state; the page then offers to discard it.
   let corrupt = false;
   const renderCorrupt = (focus = true) => {
-    const discard = document.createElement('button');
-    discard.type = 'button';
-    discard.className = 'secondary';
-    discard.textContent = t('station.save.discard');
-    discard.addEventListener('click', () => {
-      corrupt = false;
-      controller.discardSave();
-    });
-    const note = document.createElement('p');
-    note.textContent = t('station.save.corrupt');
-    stationSection.replaceChildren(heading(t('screen.station')), note, discard);
+    const discard = el('button', { type: 'button', class: 'secondary', 'data-action': 'discard' }, t('station.save.discard'));
+    discard.addEventListener('click', () =>
+      confirmInline(discard, {
+        question: t('station.save.discardAsk'),
+        yes: t('station.save.discard'),
+        no: t('station.save.keep'),
+        yesAction: 'discard-yes',
+        noAction: 'discard-no',
+        onYes: () => {
+          corrupt = false;
+          controller.discardSave();
+        },
+      }),
+    );
+    stationSection.replaceChildren(
+      el('div', { class: 'screen-primary' }, heading(t('screen.station')), el('p', {}, t('station.save.corrupt'))),
+      el('div', { class: 'screen-rail' }, discard),
+    );
     goto('station', { focus });
   };
 
+  const handlers: StationHandlers = {
+    select: (slot) => controller.select(slot),
+    act: (action) => controller.act(action),
+    endPlan: () => controller.endPlan(),
+    selected: () => controller.selected(),
+    actions: () => controller.actions(),
+  };
+  // A redraw after a language change must neither replay the shift animation nor take the focus.
+  let refreshing = false;
+
   const ui: StationUi = {
-    showStation(_m, opts) {
+    showStation(m, opts) {
       corrupt = false;
-      stationSection.replaceChildren(heading(t('screen.station')));
+      renderStation(stationSection, m, handlers);
       goto('station', opts);
     },
-    showShift() {
-      shiftSection.replaceChildren(heading(t('screen.shift')));
-      goto('shift');
+    showShift(m) {
+      const hadFocus = shiftSection.contains(document.activeElement);
+      stopShift(shiftSection);
+      renderShift(shiftSection, m, { continue: () => controller.continue() }, { instant: refreshing });
+      goto('shift', refreshing ? { focus: false } : undefined, '[data-action="continue"]');
+      if (refreshing && hadFocus) shiftSection.querySelector<HTMLElement>('[data-action="continue"]')?.focus();
     },
     showEnd(m) {
-      endSection.replaceChildren(heading(m.title));
-      goto('end');
+      renderEnd(endSection, toEndModel(m), () => controller.newCampaign());
+      // The shared screen says "New run" and shows no cause; the station's own words and the cause go in.
+      endSection.querySelector('[data-choice="new-run"]')!.textContent = t('station.end.again');
+      endSection.querySelector('.end-score')?.after(el('p', { class: 'end-note' }, m.cause));
+      goto('end', refreshing ? { focus: false } : undefined);
     },
     showSavePrompt(kind, error) {
       if (kind === 'unavailable') {
@@ -135,10 +180,19 @@ export async function startStationPage(host: StationHost): Promise<StationHandle
     refreshText() {
       renderWarning();
       if (corrupt) renderCorrupt(false);
-      else controller.refresh();
+      else {
+        refreshing = true;
+        try {
+          controller.refresh();
+        } finally {
+          refreshing = false;
+        }
+      }
     },
     leave() {
       active = false;
+      stopShift(shiftSection);
+      closeStationSheet(stationSection);
       // Hide the box only when it holds this page's save notice (it is shared with Kinfall's save warning).
       if (box && warnReason !== null) box.hidden = true;
       warnReason = null;

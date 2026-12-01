@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLang } from '@kinfall/core/platform/i18n';
 import type { StorageLike } from '@kinfall/core/platform/runStorage';
 import { STATION_STORAGE_KEY } from '@kinfall/core/platform/stationStorage';
+import { serializeStation } from '@kinfall/core/station/codec';
+import { STATION_CONTENT } from '@kinfall/core/station/content';
+import { createStation } from '@kinfall/core/station/state';
 import { createRouter } from '../../src/view/router';
 import { startStationPage } from '../../src/view/station/stationPage';
 import type { StationHost } from '../../src/view/station/stationPage';
@@ -175,7 +178,7 @@ describe('startStationPage', () => {
     expect(warning().querySelector('p')!.textContent).toBe('No se pudo guardar tu estación: quota exceeded. Puedes seguir jugando.');
   });
 
-  it('a corrupt save prompts to discard it, and discarding starts a new campaign', async () => {
+  it('a corrupt save prompts to discard it; the confirmation can be cancelled, and confirming starts a new campaign', async () => {
     const storage = memory();
     storage.map.set(STATION_STORAGE_KEY, '{not json');
     const host = makeHost(storage);
@@ -186,7 +189,14 @@ describe('startStationPage', () => {
     const discard = document.querySelector<HTMLButtonElement>('#screen-station button')!;
     expect(discard.textContent).toBe('Discard it');
     discard.click();
-    expect(document.querySelector('#screen-station button')).toBeNull();
+    const no = document.querySelector<HTMLButtonElement>('[data-action="discard-no"]')!;
+    expect(document.activeElement).toBe(no);
+    expect(storage.map.get(STATION_STORAGE_KEY)).toBe('{not json');
+    no.click();
+    expect(document.querySelector('[data-action="discard"]')).not.toBeNull();
+    document.querySelector<HTMLButtonElement>('[data-action="discard"]')!.click();
+    document.querySelector<HTMLButtonElement>('[data-action="discard-yes"]')!.click();
+    expect(document.querySelector('[role="grid"]')).not.toBeNull();
     expect(storage.map.get(STATION_STORAGE_KEY)).not.toBe('{not json');
   });
 
@@ -197,5 +207,108 @@ describe('startStationPage', () => {
     expect(shown()).toEqual(['station']);
     expect(warning().hidden).toBe(false);
     expect(host.announced).toEqual([]);
+  });
+});
+
+describe('station screens in the page', () => {
+  const endShift = () => document.querySelector<HTMLButtonElement>('#screen-station [data-action="end-shift"]')!;
+  const games = () => document.getElementById('hud-games') as HTMLButtonElement;
+
+  it('renders the planning screen with the grid and focuses its heading', async () => {
+    const page = await startStationPage(makeHost(memory()));
+    page.show();
+    expect(document.querySelectorAll('#screen-station [role="gridcell"]')).toHaveLength(20);
+    expect(document.activeElement).toBe(document.querySelector('#screen-station h2'));
+    expect(games().hidden).toBe(false);
+  });
+
+  it('hides Games on the shift report, focuses Continue and brings Games back on the next plan', async () => {
+    vi.useFakeTimers();
+    try {
+      const page = await startStationPage(makeHost(memory()));
+      page.show();
+      endShift().click();
+      expect(shown()).toEqual(['shift']);
+      expect(games().hidden).toBe(true);
+      const go = document.querySelector<HTMLButtonElement>('#screen-shift [data-action="continue"]')!;
+      expect(document.activeElement).toBe(go);
+      vi.advanceTimersByTime(350 * 6);
+      go.click();
+      expect(shown()).toEqual(['station']);
+      expect(games().hidden).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a language change on the shift report does not replay the animation or move the focus', async () => {
+    vi.useFakeTimers();
+    try {
+      const page = await startStationPage(makeHost(memory()));
+      page.show();
+      endShift().click();
+      vi.advanceTimersByTime(350 * 6);
+      const go = document.querySelector<HTMLButtonElement>('#screen-shift [data-action="continue"]')!;
+      go.focus();
+      setLang('es');
+      page.refreshText();
+      expect(document.querySelectorAll('#screen-shift .shift-tick')).toHaveLength(6);
+      expect(document.querySelector('#screen-shift [data-action="continue"]')!.textContent).toBe('Continuar');
+      expect(document.activeElement).toBe(document.querySelector('#screen-shift [data-action="continue"]'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaving mid-animation cancels the timers', async () => {
+    vi.useFakeTimers();
+    try {
+      const page = await startStationPage(makeHost(memory()));
+      page.show();
+      endShift().click();
+      vi.advanceTimersByTime(350);
+      page.leave();
+      vi.advanceTimersByTime(5000);
+      expect(document.querySelectorAll('#screen-shift .shift-tick')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  function savedEnd(result: 'won' | 'lost'): StorageLike & { map: Map<string, string> } {
+    const storage = memory();
+    const state = createStation('end', 'campaign', STATION_CONTENT);
+    state.phase = 'ended';
+    state.result = result;
+    // The save validator wants the shift's own event pending, so the finished states stay on shift 1.
+    storage.map.set(STATION_STORAGE_KEY, serializeStation(state));
+    return storage;
+  }
+
+  it('shows the win end screen from a hand-built won state, with its cause, score terms and a New run that restarts', async () => {
+    const storage = savedEnd('won');
+    const page = await startStationPage(makeHost(storage));
+    page.show();
+    expect(shown()).toEqual(['end']);
+    const end = document.getElementById('screen-end')!;
+    expect(end.querySelector('h2')!.textContent).toBe('The station endures');
+    expect(end.querySelector('h2')!.classList.contains('win')).toBe(true);
+    expect(end.textContent).toContain('Every shift survived.');
+    expect(end.textContent).toContain('Shifts survived: 1 x 100 = 100');
+    const again = end.querySelector<HTMLButtonElement>('[data-choice="new-run"]')!;
+    expect(again.textContent).toBe('New run');
+    again.click();
+    expect(shown()).toEqual(['station']);
+    expect(games().hidden).toBe(false);
+  });
+
+  it('shows the lost end screen in Spanish', async () => {
+    setLang('es');
+    const page = await startStationPage(makeHost(savedEnd('lost')));
+    page.show();
+    const end = document.getElementById('screen-end')!;
+    expect(end.querySelector('h2')!.textContent).toBe('La estación está perdida');
+    expect(end.querySelector('h2')!.classList.contains('lose')).toBe(true);
+    expect(end.textContent).not.toMatch(/station./);
   });
 });
