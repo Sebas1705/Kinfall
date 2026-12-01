@@ -263,3 +263,27 @@ async function expectFallbackReachable(page: Page): Promise<void> {
   await play.click();
   await expect(titleHeading(page)).toBeVisible();
 }
+
+test('hub: a station chunk that fails to load shows a visible notice, keeps the hub usable and retry recovers', async ({ page }) => {
+  await openHub(page);
+  let blocked = true;
+  await page.route(/stationPage/, (route) => (blocked ? route.abort() : route.continue()));
+  await page.locator('.hub-card[data-game="simulator"]').click();
+  await page.locator('#hub-play').click();
+  const notice = page.locator('#save-warning .save-warning');
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText('Could not load. Try again.');
+  await expect(hub(page)).toBeVisible();
+  await expect(page.locator('#hub-play')).not.toHaveAttribute('aria-busy', 'true');
+  // The hub still works: Kinfall starts.
+  await page.locator('.hub-card[data-game="kinfall"]').click();
+  await page.locator('#hub-play').click();
+  await expect(titleHeading(page)).toBeVisible();
+  await page.locator('#hud-games').click();
+  // Retry once the network is back: the failed dynamic import must not be cached for good.
+  blocked = false;
+  await page.locator('.hub-card[data-game="simulator"]').click();
+  await page.locator('#hub-play').click();
+  await expect(stationHeading(page)).toBeVisible();
+  await expect(notice).toBeHidden();
+});

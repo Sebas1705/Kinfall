@@ -49,11 +49,11 @@ export async function startStationPage(host: StationHost): Promise<StationHandle
   const box = byId('save-warning').querySelector<HTMLElement>('.save-warning');
   const boxText = box?.querySelector('p');
   const dismiss = box?.querySelector('button');
+  let warnReason: string | null = null;
   dismiss?.addEventListener('click', () => {
+    warnReason = null;
     if (box) box.hidden = true;
   });
-
-  let warnReason: string | null = null;
   const renderWarning = () => {
     if (!box || !boxText || warnReason === null) return;
     boxText.textContent = t('station.saveFailed', { reason: warnReason.replace(/[.\s]+$/, '') });
@@ -63,7 +63,6 @@ export async function startStationPage(host: StationHost): Promise<StationHandle
   const warn = (reason: string) => {
     warnReason = reason;
     renderWarning();
-    if (boxText?.textContent) host.announce(boxText.textContent);
   };
 
   // "Games" (back to the hub) is offered on the station and its end screen, never on the shift report.
@@ -72,11 +71,13 @@ export async function startStationPage(host: StationHost): Promise<StationHandle
   const goto = (id: 'station' | 'shift' | 'end', opts?: { focus: boolean }) => {
     host.router.show(id, undefined, opts);
     games.hidden = id === 'shift';
+    // The router already refreshed the layout; the button changed after that, so ask once more.
+    window.dispatchEvent(new Event('resize'));
   };
 
   // A corrupt save leaves the controller without a state; the page then offers to discard it.
   let corrupt = false;
-  const renderCorrupt = () => {
+  const renderCorrupt = (focus = true) => {
     const discard = document.createElement('button');
     discard.type = 'button';
     discard.className = 'secondary';
@@ -88,7 +89,7 @@ export async function startStationPage(host: StationHost): Promise<StationHandle
     const note = document.createElement('p');
     note.textContent = t('station.save.corrupt');
     stationSection.replaceChildren(heading(t('screen.station')), note, discard);
-    goto('station');
+    goto('station', { focus });
   };
 
   const ui: StationUi = {
@@ -133,11 +134,12 @@ export async function startStationPage(host: StationHost): Promise<StationHandle
     },
     refreshText() {
       renderWarning();
-      if (corrupt) renderCorrupt();
+      if (corrupt) renderCorrupt(false);
       else controller.refresh();
     },
     leave() {
       active = false;
+      warnReason = null;
       if (box) box.hidden = true;
     },
   };

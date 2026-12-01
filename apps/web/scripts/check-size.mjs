@@ -17,7 +17,9 @@ import { fileURLToPath } from 'node:url';
 // Raised from 38_000 for the lazy station entry (the Play route and its Loading / failure strings, the
 // `?game=simulator` entry, the station and shift layout ids; everything else of the station is in its own chunk):
 // measured 38_198, i.e. 331 B over the 37_867 that the registry flip left, and 430 B over the 0.4.0 measurement.
-const BUDGET = 38_250;
+// Raised again to 38_350 for the visible load-failure notice, the busy Play button and the single in-flight load
+// (measured 38_311).
+const BUDGET = 38_350;
 // The plan allows the station to grow the initial load by 150 B over the 0.4.0 measurement. Reported on every
 // run; the line says so when the allowance is exceeded.
 const BASE_0_4_0 = 37_768;

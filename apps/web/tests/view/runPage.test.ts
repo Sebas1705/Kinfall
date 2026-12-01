@@ -40,6 +40,10 @@ const playStation = () => {
   document.querySelector<HTMLElement>('.hub-card[data-game="simulator"]')!.click();
   document.getElementById('hub-play')!.click();
 };
+const failure = () => {
+  const box = document.querySelector<HTMLElement>('#save-warning .save-warning')!;
+  return box.hidden ? null : box.querySelector('p')!.textContent;
+};
 const gamesBtn = () => document.getElementById('hud-games') as HTMLButtonElement;
 
 beforeEach(() => {
@@ -138,12 +142,68 @@ describe('startRunPage', () => {
     expect(gamesBtn().hidden).toBe(true);
   });
 
+  it('Play twice before the import resolves loads and starts the station once', async () => {
+    let release!: (h: StationHandle) => void;
+    station.start.mockImplementationOnce((host: StationHost) => {
+      return new Promise<StationHandle>((r) => {
+        release = (h) => r(h);
+        void host;
+      });
+    });
+    startRunPage('hub');
+    playStation();
+    playStation();
+    const show = vi.fn();
+    await vi.waitFor(() => expect(station.start).toHaveBeenCalledTimes(1));
+    release({ active: false, show, refreshText: vi.fn(), leave: vi.fn() });
+    await vi.waitFor(() => expect(show).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(station.start).toHaveBeenCalledTimes(1);
+    expect(show).toHaveBeenCalledTimes(1);
+  });
+
+  it('going back to the hub (Games) while the station loads does not start it unasked', async () => {
+    let release!: (h: StationHandle) => void;
+    station.start.mockImplementationOnce(() => new Promise<StationHandle>((r) => (release = r)));
+    startRunPage('hub');
+    playStation();
+    await vi.waitFor(() => expect(station.start).toHaveBeenCalled());
+    gamesBtn().click();
+    const show = vi.fn();
+    release({ active: false, show, refreshText: vi.fn(), leave: vi.fn() });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(show).not.toHaveBeenCalled();
+    expect(shown()).toEqual(['hub']);
+  });
+
+  it('marks Play busy while the station loads and clears it afterwards', async () => {
+    let release!: (h: StationHandle) => void;
+    station.start.mockImplementationOnce(() => new Promise<StationHandle>((r) => (release = r)));
+    startRunPage('hub');
+    playStation();
+    await vi.waitFor(() => expect(station.start).toHaveBeenCalled());
+    expect(document.getElementById('hub-play')!.getAttribute('aria-busy')).toBe('true');
+    release({ active: false, show: vi.fn(), refreshText: vi.fn(), leave: vi.fn() });
+    await vi.waitFor(() => expect(document.getElementById('hub-play')!.hasAttribute('aria-busy')).toBe(false));
+  });
+
+  it('a failed import shows a visible dismissible notice, which the next attempt clears', async () => {
+    station.start.mockRejectedValueOnce(new Error('chunk failed'));
+    startRunPage('hub');
+    const box = document.querySelector<HTMLElement>('#save-warning .save-warning')!;
+    playStation();
+    await vi.waitFor(() => expect(box.hidden).toBe(false));
+    expect(box.querySelector('p')!.textContent).toBe('Could not load. Try again.');
+    playStation();
+    await vi.waitFor(() => expect(shown()).toEqual(['station']));
+    expect(box.hidden).toBe(true);
+  });
+
   it('a failed import announces, stays on the hub and can be retried', async () => {
     station.start.mockRejectedValueOnce(new Error('chunk failed'));
     startRunPage('hub');
     playStation();
-    const live = document.querySelector('[data-announcer]')!;
-    await vi.waitFor(() => expect(live.textContent).toBe('Could not load. Try again.'));
+    await vi.waitFor(() => expect(failure()).toBe('Could not load. Try again.'));
     expect(shown()).toEqual(['hub']);
     expect(gamesBtn().hidden).toBe(true);
     playStation();
@@ -177,7 +237,7 @@ describe('startRunPage', () => {
   it('entry station falls back to the hub when the import fails', async () => {
     station.start.mockRejectedValueOnce(new Error('offline'));
     startRunPage('station');
-    await vi.waitFor(() => expect(document.querySelector('[data-announcer]')!.textContent).toBe('Could not load. Try again.'));
+    await vi.waitFor(() => expect(failure()).toBe('Could not load. Try again.'));
     expect(shown()).toEqual(['hub']);
   });
 

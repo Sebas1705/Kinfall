@@ -77,6 +77,47 @@ describe('startStationPage', () => {
     expect(page.active).toBe(false);
   });
 
+  it('a dismissed save notice does not come back on a language change or after leaving and re-entering', async () => {
+    const storage = memory();
+    storage.setItem = () => {
+      throw new Error('quota exceeded');
+    };
+    const page = await startStationPage(makeHost(storage));
+    page.show();
+    warning().querySelector('button')!.click();
+    expect(warning().hidden).toBe(true);
+    setLang('es');
+    page.refreshText();
+    expect(warning().hidden).toBe(true);
+    page.leave();
+    page.show();
+    expect(warning().hidden).toBe(true);
+  });
+
+  it('a language change on the corrupt prompt re-renders it without stealing focus', async () => {
+    const storage = memory();
+    storage.map.set(STATION_STORAGE_KEY, '{not json');
+    const page = await startStationPage(makeHost(storage));
+    page.show();
+    (document.getElementById('hud-settings') as HTMLElement).focus();
+    setLang('es');
+    page.refreshText();
+    expect(document.querySelector('#screen-station p')!.textContent).toBe('No se pudo leer la estación guardada.');
+    expect(document.activeElement).toBe(document.getElementById('hud-settings'));
+  });
+
+  it('asks the layout to refresh after it changes the Games button (a window resize event)', async () => {
+    const page = await startStationPage(makeHost(memory()));
+    const onResize = vi.fn();
+    window.addEventListener('resize', onResize);
+    try {
+      page.show();
+      expect(onResize).toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('resize', onResize);
+    }
+  });
+
   it('leaving keeps the save, and show() resumes it without starting over', async () => {
     const storage = memory();
     const host = makeHost(storage);
@@ -110,7 +151,8 @@ describe('startStationPage', () => {
     expect(shown()).toEqual(['station']);
     expect(warning().hidden).toBe(false);
     expect(warning().querySelector('p')!.textContent).toBe('Could not save your station: quota exceeded. You can keep playing.');
-    expect(host.announced).toContain('Could not save your station: quota exceeded. You can keep playing.');
+    // #save-warning is a status region: the page does not announce it a second time.
+    expect(host.announced).toEqual([]);
   });
 
   it('writes the save notice in Spanish', async () => {
@@ -144,6 +186,7 @@ describe('startStationPage', () => {
     const page = await startStationPage(host);
     page.show();
     expect(shown()).toEqual(['station']);
-    expect(host.announced.filter((m) => m.includes('Could not save your station'))).toHaveLength(1);
+    expect(warning().hidden).toBe(false);
+    expect(host.announced).toEqual([]);
   });
 });

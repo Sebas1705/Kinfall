@@ -112,7 +112,7 @@ export function startRunPage(entry: 'hub' | 'kinfall' | 'station' = 'hub'): void
           openStation();
           return;
         }
-        page?.leave();
+        leaveStation();
         controller.showTitle();
       },
       onSoon: (name) => announce(t('hub.soonAnnounce', { game: name })),
@@ -134,20 +134,46 @@ export function startRunPage(entry: 'hub' | 'kinfall' | 'station' = 'hub'): void
       if (live.textContent === '') live.textContent = message;
     }, 60);
   };
-  // The station is a lazy chunk, imported on first use and then kept. A page that finishes loading after the
-  // player left the hub (for Kinfall) does not take the screen.
+  // The station is a lazy chunk, imported on first use and then kept (one in-flight load, forgotten on failure so
+  // Play retries). Each Play takes a token and leaving the hub takes it away: a load that finishes for an old
+  // token does not start the station unasked.
   let page: StationHandle | null = null;
+  let load: Promise<StationHandle> | null = null;
+  let token = 0;
+  // The save-warning box doubles as the visible status (and is a role="status" region).
+  const notice = (message: string | null) => {
+    const box = document.querySelector<HTMLElement>('#save-warning .save-warning');
+    if (!box) return;
+    box.hidden = message === null;
+    if (message !== null) box.querySelector('p')!.textContent = message;
+  };
+  const leaveStation = () => {
+    token++;
+    page?.leave();
+    notice(null);
+  };
   const openStation = () => {
+    const mine = ++token;
+    const play = document.getElementById('hub-play');
+    play?.setAttribute('aria-busy', 'true');
+    notice(null);
     announce(t('hub.loading'));
-    import('./station/stationPage')
-      .then(async (m) => {
-        page ??= await m.startStationPage({ router, announce, storage });
-        if (router.current() === 'hub') page.show();
-      })
-      .catch(() => announce(t('hub.loadFailed')));
+    load ??= import('./station/stationPage').then((m) => m.startStationPage({ router, announce, storage }));
+    load
+      .then(
+        (h) => {
+          page = h;
+          if (mine === token) h.show();
+        },
+        () => {
+          load = null;
+          if (mine === token) notice(t('hub.loadFailed'));
+        },
+      )
+      .then(() => play?.removeAttribute('aria-busy'));
   };
   const showHub = (focus: boolean) => {
-    page?.leave();
+    leaveStation();
     ui.showSeed(null);
     renderHubScreen();
     router.show('hub', undefined, { focus });
