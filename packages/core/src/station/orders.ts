@@ -23,7 +23,7 @@ export interface OrderResult {
 export const REPAIR_SUPPLIES = 2;
 export const RECRUIT_COST = 30;
 export const RECRUIT_MORALE = 60;
-const CREW_ROLES: readonly string[] = ['engineer', 'botanist', 'medic', 'pilot'];
+export const CREW_ROLES: readonly CrewRole[] = ['engineer', 'botanist', 'medic', 'pilot'];
 
 /**
  * Maximum crew the station can hold at its current tier. Capacity is tier-based (6/7/8); in S1 the Habitat module
@@ -134,7 +134,7 @@ function apply(s: StationState, order: Record<string, unknown>, content: Station
       return;
     }
     case 'recruit': {
-      if (typeof order.role !== 'string' || !CREW_ROLES.includes(order.role)) fail('unknown role');
+      if (typeof order.role !== 'string' || !(CREW_ROLES as readonly string[]).includes(order.role)) fail('unknown role');
       if (!s.slots.some((m) => m !== null && m.moduleId === 'docking' && m.health > 0)) fail('needs a working docking bay');
       if (s.crew.length >= crewCapacity(s, content)) fail('no room for more crew');
       spend(s, RECRUIT_COST);

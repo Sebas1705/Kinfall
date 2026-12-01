@@ -44,6 +44,9 @@ export const stationEn = {
   'station.module.shield.name': 'Shield',
   'station.module.shield.desc': 'Protects the hull from hazards.',
 
+  'station.mode.food': 'Food',
+  'station.mode.oxygen': 'Oxygen',
+
   'station.role.engineer': 'Engineer',
   'station.role.botanist': 'Botanist',
   'station.role.medic': 'Medic',
@@ -184,6 +187,7 @@ export const stationEn = {
   'station.grid.module': '{name}, level {level}, health {health}%',
   'station.grid.offline': 'offline',
   'station.grid.crew': '{n} crew assigned',
+  'station.grid.crewOne': '1 crew member assigned',
 } as const;
 
 export type StationStringKey = keyof typeof stationEn;
@@ -228,19 +232,22 @@ export const stationEs: Record<StationStringKey, string> = {
   'station.module.shield.name': 'Escudo',
   'station.module.shield.desc': 'Protege el casco de los peligros.',
 
+  'station.mode.food': 'Alimento',
+  'station.mode.oxygen': 'Oxígeno',
+
   'station.role.engineer': 'Ingeniero',
-  'station.role.botanist': 'Botánica',
+  'station.role.botanist': 'Botánico',
   'station.role.medic': 'Médico',
   'station.role.pilot': 'Piloto',
 
   'station.event.meteorShower.name': 'Lluvia de meteoritos',
-  'station.event.meteorShower.ignore': 'Aguantar el chaparrón',
+  'station.event.meteorShower.ignore': 'Capear el temporal',
   'station.event.meteorShower.reinforce': 'Reforzar el casco',
   'station.event.solarFlare.name': 'Llamarada solar',
-  'station.event.solarFlare.ignore': 'Aguantar el chaparrón',
+  'station.event.solarFlare.ignore': 'Resistir la llamarada',
   'station.event.solarFlare.shelter': 'Refugiar a la tripulación',
   'station.event.dustCloud.name': 'Nube de polvo',
-  'station.event.dustCloud.ignore': 'Aguantar el chaparrón',
+  'station.event.dustCloud.ignore': 'Esperar a que se disipe',
   'station.event.dustCloud.filter': 'Activar los filtros',
   'station.event.supplyDrop.name': 'Entrega de suministros',
   'station.event.supplyDrop.ignore': 'Dejarla pasar',
@@ -275,7 +282,7 @@ export const stationEs: Record<StationStringKey, string> = {
   'station.event.distressCall.ignore': 'Ignorar la llamada',
   'station.event.distressCall.rescue': 'Lanzar un rescate',
   'station.event.microMeteors.name': 'Micrometeoritos',
-  'station.event.microMeteors.ignore': 'Aguantar el chaparrón',
+  'station.event.microMeteors.ignore': 'Resistir los impactos',
   'station.event.microMeteors.patch': 'Parchear el casco',
   'station.event.microMeteors.evacuate': 'Evacuar el anillo exterior',
   'station.event.airLeak.name': 'Fuga de aire',
@@ -368,6 +375,7 @@ export const stationEs: Record<StationStringKey, string> = {
   'station.grid.module': '{name}, nivel {level}, estado {health}%',
   'station.grid.offline': 'sin energía',
   'station.grid.crew': '{n} tripulantes asignados',
+  'station.grid.crewOne': '1 tripulante asignado',
 };
 
 /** Maps the exact `error` text `applyOrder` returns to the key of its localised reason. */

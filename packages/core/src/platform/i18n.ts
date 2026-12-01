@@ -54,7 +54,9 @@ function startLang({ storage, detect }: I18nOptions): Lang {
 }
 
 function translate(lang: Lang, key: StringKey | StationStringKey, params?: Record<string, string | number>): string {
-  const template = (STRINGS[lang] as Record<string, string>)[key] as string;
+  // A lazily registered key read before its chunk registered it falls back to English, then to the key.
+  const table = STRINGS[lang] as Record<string, string>;
+  const template = table[key] ?? (STRINGS.en as Record<string, string>)[key] ?? key;
   if (!params) return template;
   return template.replace(/\{(\w+)\}/g, (whole, name: string) => (name in params ? String(params[name]) : whole));
 }
@@ -102,9 +104,15 @@ export function t(key: StringKey | StationStringKey, params?: Record<string, str
 
 /**
  * Adds lazily loaded strings (the station chunk) to the shared tables. Idempotent: registering the
- * same keys again just overwrites them with the same text. Existing keys are never removed.
+ * same keys with the same text again is a no-op. A key that already exists with different text throws.
  */
 export function registerStrings(en: Record<string, string>, es: Record<string, string>): void {
+  for (const [table, add] of [[STRINGS.en, en], [STRINGS.es, es]] as const) {
+    const current = table as Record<string, string>;
+    for (const [key, value] of Object.entries(add)) {
+      if (key in current && current[key] !== value) throw new Error(`registerStrings: key already defined with another text: ${key}`);
+    }
+  }
   Object.assign(STRINGS.en, en);
   Object.assign(STRINGS.es, es);
 }

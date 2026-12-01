@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { STATION_CONTENT } from '../../src/station/content';
+import { CREW_ROLES } from '../../src/station/orders';
 import { configureI18n, registerStrings, t } from '../../src/platform/i18n';
 import { STRINGS } from '../../src/platform/strings';
 import { STATION_REJECT_KEYS, stationEn, stationEs } from '../../src/platform/strings.station';
@@ -32,7 +33,10 @@ describe('station strings', () => {
       expect(has(`station.event.${ev.id}.name`), ev.id).toBe(true);
       for (const r of ev.responses) expect(has(`station.event.${ev.id}.${r.id}`), `${ev.id}.${r.id}`).toBe(true);
     }
-    for (const role of ['engineer', 'botanist', 'medic', 'pilot']) expect(has(`station.role.${role}`), role).toBe(true);
+    for (const role of CREW_ROLES) expect(has(`station.role.${role}`), role).toBe(true);
+    for (const m of Object.values(STATION_CONTENT.modules)) {
+      for (const mode of m.modes ?? []) expect(has(`station.mode.${mode}`), `${m.id} mode ${mode}`).toBe(true);
+    }
     for (const res of ['power', 'air', 'supplies', 'credits']) {
       expect(has(`station.resource.${res}`)).toBe(true);
       expect(has(`station.unit.${res}`)).toBe(true);
@@ -75,6 +79,20 @@ describe('registerStrings', () => {
     registerStrings(stationEn, stationEs);
     expect({ en: Object.keys(STRINGS.en).length, es: Object.keys(STRINGS.es).length }).toEqual(before);
     expect(t('app.title')).toBe('Kinfall');
+  });
+
+  it('throws when a key already exists with a different text', () => {
+    registerStrings(stationEn, stationEs);
+    expect(() => registerStrings({ 'station.role.medic': 'Doctor' }, {})).toThrow(/station.role.medic/);
+    expect(() => registerStrings({ 'app.title': 'Other' }, {})).toThrow(/app.title/);
+    expect(t('station.role.medic')).toBe('Medic');
+  });
+
+  it('falls back to the key before the station strings are registered', async () => {
+    vi.resetModules();
+    const fresh = await import('../../src/platform/i18n');
+    expect(fresh.t('station.role.medic')).toBe('station.role.medic');
+    expect(fresh.t('station.shift', { n: 1 })).toBe('station.shift');
   });
 });
 
