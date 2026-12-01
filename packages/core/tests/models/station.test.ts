@@ -258,6 +258,23 @@ describe('slot labels and fallbacks', () => {
     setLang('en');
   });
 
+
+  it('names crew by role (and a number when roles repeat), never by id', () => {
+    setLang('en');
+    const s = createStation('names', 'campaign', C);
+    s.crew.push({ id: 'c9', role: 'engineer', morale: 60, slot: null });
+    const slot = s.slots.findIndex((m) => m !== null);
+    const labels = slotActions(s, C, slot).filter((a) => a.order.type === 'assign').map((a) => a.label);
+    expect(labels.length).toBeGreaterThan(2);
+    for (const l of labels) expect(l).not.toMatch(/cd+/);
+    expect(labels).toContain('Assign Engineer 1');
+    expect(labels).toContain('Assign Engineer 2');
+    expect(labels).toContain('Assign Botanist');
+    const crew = buildStationModel(s, C).crew.map((c) => c.label);
+    expect(crew).toContain('Engineer 2, morale 60');
+    expect(crew).toContain('Botanist, morale 70');
+  });
+
   it('offers assigning a crew member who works in another slot, and it is accepted', () => {
     setLang('en');
     let s = createStation('move', 'campaign', C);

@@ -74,6 +74,13 @@ export interface StationEndModel {
 // Content ids build their key at the call site; tests keep the content tables and the string tables in step.
 const moduleName = (id: ModuleId): string => t(`station.module.${id}.name` as StationStringKey);
 const roleName = (role: CrewRole): string => t(`station.role.${role}` as StationStringKey);
+/** A crew member's name for the player: the role, plus a number among crew of the same role when there are several (ids are never shown). */
+function crewName(state: StationState, id: string): string {
+  const c = state.crew.find((x) => x.id === id);
+  if (!c) return '';
+  const same = state.crew.filter((x) => x.role === c.role);
+  return same.length > 1 ? `${roleName(c.role)} ${same.indexOf(c) + 1}` : roleName(c.role);
+}
 const resourceName = (id: ResourceId): string => t(`station.resource.${id}` as StationStringKey);
 const modeName = (mode: string): string => t(`station.mode.${mode}` as StationStringKey);
 const eventName = (id: string): string => t(`station.event.${id}.name` as StationStringKey);
@@ -153,7 +160,7 @@ export function buildStationModel(state: StationState, content: StationContent):
       role: c.role,
       morale: c.morale,
       slot: c.slot,
-      label: t('station.crew.label', { role: roleName(c.role), morale: c.morale }),
+      label: t('station.crew.label', { role: crewName(state, c.id), morale: c.morale }),
     })),
     canEndPlan: state.phase === 'plan',
   };
@@ -206,12 +213,12 @@ export function slotActions(state: StationState, content: StationContent, slot: 
       if (m.health < 100) out.push(action(state, content, { type: 'repair', slot }, t('station.order.repair')));
       for (const c of state.crew) {
         if (c.slot === null) {
-          out.push(action(state, content, { type: 'assign', crewId: c.id, slot }, `${t('station.order.assign')} ${roleName(c.role)} ${c.id}`));
+          out.push(action(state, content, { type: 'assign', crewId: c.id, slot }, `${t('station.order.assign')} ${crewName(state, c.id)}`));
         } else if (c.slot !== slot) {
           // S1 accepts moving a crew member straight from another slot, so offer it.
-          out.push(action(state, content, { type: 'assign', crewId: c.id, slot }, `${t('station.order.assign')} ${roleName(c.role)} ${c.id}`));
+          out.push(action(state, content, { type: 'assign', crewId: c.id, slot }, `${t('station.order.assign')} ${crewName(state, c.id)}`));
         } else {
-          out.push(action(state, content, { type: 'assign', crewId: c.id, slot: null }, `${t('station.order.unassign')} ${roleName(c.role)} ${c.id}`));
+          out.push(action(state, content, { type: 'assign', crewId: c.id, slot: null }, `${t('station.order.unassign')} ${crewName(state, c.id)}`));
         }
       }
       for (const mode of def.modes ?? []) {
