@@ -55,9 +55,20 @@ describe('startRunPage', () => {
 
   it('a soon game announces in the live region and stays on the hub', () => {
     startRunPage('hub');
-    document.querySelector<HTMLElement>('.hub-card[data-game="simulator"]')!.click();
-    expect(document.querySelector('[data-announcer]')!.textContent).toBe('Simulator is coming soon.');
+    document.querySelector<HTMLElement>('.hub-card[data-game="survival"]')!.click();
+    expect(document.querySelector('[data-announcer]')!.textContent).toBe('Survival is coming soon.');
     expect(shown()).toEqual(['hub']);
+  });
+
+  it('playing the station announces and neither starts Kinfall nor leaves the hub', () => {
+    startRunPage('hub');
+    const card = document.querySelector<HTMLElement>('.hub-card[data-game="simulator"]')!;
+    card.click();
+    card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(shown()).toEqual(['hub']);
+    expect(gamesBtn().hidden).toBe(true);
+    expect(document.querySelector('[data-announcer]')!.textContent).not.toBe('');
+    expect(localStorage.getItem(LAST_GAME_KEY)).toBe('simulator');
   });
 
   it('announces a soon game again when it is selected twice in a row', () => {
@@ -65,15 +76,15 @@ describe('startRunPage', () => {
     try {
       startRunPage('hub');
       const live = document.querySelector('[data-announcer]')!;
-      const card = document.querySelector<HTMLElement>('.hub-card[data-game="simulator"]')!;
+      const card = document.querySelector<HTMLElement>('.hub-card[data-game="survival"]')!;
       card.click();
       vi.advanceTimersByTime(100);
-      expect(live.textContent).toBe('Simulator is coming soon.');
+      expect(live.textContent).toBe('Survival is coming soon.');
       // A live region only announces a change: the second selection must clear it first.
       card.click();
       expect(live.textContent).toBe('');
       vi.advanceTimersByTime(100);
-      expect(live.textContent).toBe('Simulator is coming soon.');
+      expect(live.textContent).toBe('Survival is coming soon.');
     } finally {
       vi.useRealTimers();
     }
@@ -84,7 +95,7 @@ describe('startRunPage', () => {
     try {
       startRunPage('hub');
       const live = document.querySelector('[data-announcer]')!;
-      const card = document.querySelector<HTMLElement>('.hub-card[data-game="simulator"]')!;
+      const card = document.querySelector<HTMLElement>('.hub-card[data-game="survival"]')!;
       card.click();
       card.click();
       expect(live.textContent).toBe('');
@@ -114,10 +125,16 @@ describe('startRunPage', () => {
   });
 
   it('starts with a stored soon game by focusing Kinfall', () => {
-    localStorage.setItem(LAST_GAME_KEY, 'simulator');
+    localStorage.setItem(LAST_GAME_KEY, 'survival');
     startRunPage('hub');
     expect(document.querySelector('.hub-card[data-game="kinfall"]')!.getAttribute('aria-checked')).toBe('true');
-    expect(document.querySelector('.hub-card[data-game="simulator"]')!.getAttribute('aria-checked')).toBe('false');
+    expect(document.querySelector('.hub-card[data-game="survival"]')!.getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('starts with the station focused when it was the last game played', () => {
+    localStorage.setItem(LAST_GAME_KEY, 'simulator');
+    startRunPage('hub');
+    expect(document.querySelector('.hub-card[data-game="simulator"]')!.getAttribute('aria-checked')).toBe('true');
   });
 
   it('still renders the hub and plays when storage access throws', () => {

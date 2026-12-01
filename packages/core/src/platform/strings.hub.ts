@@ -1,5 +1,4 @@
-// Hub (game selection) strings. Merged into the main tables in strings.ts. The simulator and
-// survival names are provisional.
+// Hub (game selection) strings. Merged into the main tables in strings.ts. The survival name is provisional.
 
 export const hubEn = {
   'screen.hub': 'Games',
@@ -10,8 +9,8 @@ export const hubEn = {
   'hub.games': 'Games',
   'hub.game.kinfall.name': 'Kinfall',
   'hub.game.kinfall.tagline': 'A creature roguelike: build a team and survive the run.',
-  'hub.game.simulator.name': 'Simulator',
-  'hub.game.simulator.tagline': 'Coming soon.',
+  'hub.game.simulator.name': 'Station',
+  'hub.game.simulator.tagline': 'Run a space station: keep the power on, the air breathable and the crew alive.',
   'hub.game.survival.name': 'Survival',
   'hub.game.survival.tagline': 'Coming soon.',
 } as const;
@@ -25,8 +24,8 @@ export const hubEs: Record<keyof typeof hubEn, string> = {
   'hub.games': 'Juegos',
   'hub.game.kinfall.name': 'Kinfall',
   'hub.game.kinfall.tagline': 'Un roguelike de criaturas: forma un equipo y sobrevive a la partida.',
-  'hub.game.simulator.name': 'Simulador',
-  'hub.game.simulator.tagline': 'Próximamente.',
+  'hub.game.simulator.name': 'Estación',
+  'hub.game.simulator.tagline': 'Dirige una estación espacial: mantén la energía, el aire respirable y a la tripulación con vida.',
   'hub.game.survival.name': 'Supervivencia',
   'hub.game.survival.tagline': 'Próximamente.',
 };

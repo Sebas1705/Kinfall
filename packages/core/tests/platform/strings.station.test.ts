@@ -1,0 +1,89 @@
+import { readFileSync } from 'node:fs';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { STATION_CONTENT } from '../../src/station/content';
+import { configureI18n, registerStrings, t } from '../../src/platform/i18n';
+import { STRINGS } from '../../src/platform/strings';
+import { STATION_REJECT_KEYS, stationEn, stationEs } from '../../src/platform/strings.station';
+import type { StationStringKey } from '../../src/platform/strings.station';
+
+const keys = Object.keys(stationEn) as StationStringKey[];
+const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!).sort();
+
+describe('station strings', () => {
+  it('has the same keys in both languages and no empty value', () => {
+    expect(Object.keys(stationEs).sort()).toEqual([...keys].sort());
+    for (const k of keys) {
+      expect(stationEn[k].trim(), `en ${k}`).not.toBe('');
+      expect(stationEs[k].trim(), `es ${k}`).not.toBe('');
+    }
+  });
+
+  it('keeps every {param} placeholder in the translation', () => {
+    for (const k of keys) expect(placeholders(stationEs[k]), k).toEqual(placeholders(stationEn[k]));
+  });
+
+  it('names every module, event and response id of the content', () => {
+    const has = (k: string) => (keys as string[]).includes(k);
+    for (const id of Object.keys(STATION_CONTENT.modules)) {
+      expect(has(`station.module.${id}.name`), id).toBe(true);
+      expect(has(`station.module.${id}.desc`), id).toBe(true);
+    }
+    for (const ev of Object.values(STATION_CONTENT.events)) {
+      expect(has(`station.event.${ev.id}.name`), ev.id).toBe(true);
+      for (const r of ev.responses) expect(has(`station.event.${ev.id}.${r.id}`), `${ev.id}.${r.id}`).toBe(true);
+    }
+    for (const role of ['engineer', 'botanist', 'medic', 'pilot']) expect(has(`station.role.${role}`), role).toBe(true);
+    for (const res of ['power', 'air', 'supplies', 'credits']) {
+      expect(has(`station.resource.${res}`)).toBe(true);
+      expect(has(`station.unit.${res}`)).toBe(true);
+    }
+    for (const verb of ['build', 'upgrade', 'repair', 'assign', 'mode', 'hull', 'recruit', 'respond']) {
+      expect(has(`station.order.${verb}`), verb).toBe(true);
+    }
+  });
+
+  it('has a localised reason for every error applyOrder can return', () => {
+    const src = readFileSync(new URL('../../src/station/orders.ts', import.meta.url), 'utf8');
+    const messages = new Set([...src.matchAll(/fail\('([^']+)'\)/g)].map((m) => m[1]!));
+    messages.add('invalid order');
+    expect(messages.size).toBeGreaterThan(25);
+    for (const m of messages) {
+      const key = STATION_REJECT_KEYS[m];
+      expect(key, m).toBeDefined();
+      expect(keys).toContain(key);
+    }
+    for (const k of Object.values(STATION_REJECT_KEYS)) expect(keys).toContain(k);
+  });
+});
+
+describe('registerStrings', () => {
+  beforeEach(() => {
+    configureI18n({});
+  });
+
+  it('makes station keys resolve in the active language', () => {
+    registerStrings(stationEn, stationEs);
+    expect(t('station.role.medic')).toBe('Medic');
+    const i18n = configureI18n({ detect: () => 'es' });
+    expect(i18n.t('station.role.medic')).toBe('Médico');
+    expect(t('station.shift', { n: 3, total: 30 })).toBe('Turno 3 de 30');
+  });
+
+  it('is idempotent and leaves existing keys alone', () => {
+    registerStrings(stationEn, stationEs);
+    const before = { en: Object.keys(STRINGS.en).length, es: Object.keys(STRINGS.es).length };
+    registerStrings(stationEn, stationEs);
+    expect({ en: Object.keys(STRINGS.en).length, es: Object.keys(STRINGS.es).length }).toEqual(before);
+    expect(t('app.title')).toBe('Kinfall');
+  });
+});
+
+describe('initial bundle isolation', () => {
+  it('is not imported by strings.ts or i18n.ts at runtime', () => {
+    for (const f of ['strings.ts', 'i18n.ts']) {
+      const src = readFileSync(new URL(`../../src/platform/${f}`, import.meta.url), 'utf8');
+      const imports = src.split('\n').filter((l) => /strings\.station/.test(l));
+      for (const l of imports) expect(l, f).toMatch(/^import type /);
+    }
+  });
+});

@@ -107,6 +107,12 @@ export function startRunPage(entry: 'hub' | 'kinfall' = 'hub'): void {
       onPlay: (id) => {
         hubFocus = id;
         writeLastGame(storage, id);
+        // The station is playable in the registry but its screens are wired in a later step:
+        // until then selecting it is a harmless announcement, never a Kinfall start.
+        if (id === 'simulator') {
+          announce(t('hub.soonAnnounce', { game: t('hub.game.simulator.name') }));
+          return;
+        }
         controller.showTitle();
       },
       onSoon: (name) => announce(t('hub.soonAnnounce', { game: name })),
