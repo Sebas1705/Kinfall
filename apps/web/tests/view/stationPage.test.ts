@@ -94,6 +94,15 @@ describe('startStationPage', () => {
     expect(warning().hidden).toBe(true);
   });
 
+  it("leaving does not hide a warning the page does not own (Kinfall's save warning)", async () => {
+    const page = await startStationPage(makeHost(memory()));
+    page.show();
+    warning().querySelector('p')!.textContent = 'Kinfall warning';
+    warning().hidden = false;
+    page.leave();
+    expect(warning().hidden).toBe(false);
+  });
+
   it('a language change on the corrupt prompt re-renders it without stealing focus', async () => {
     const storage = memory();
     storage.map.set(STATION_STORAGE_KEY, '{not json');

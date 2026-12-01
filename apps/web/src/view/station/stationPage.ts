@@ -139,8 +139,9 @@ export async function startStationPage(host: StationHost): Promise<StationHandle
     },
     leave() {
       active = false;
+      // Hide the box only when it holds this page's save notice (it is shared with Kinfall's save warning).
+      if (box && warnReason !== null) box.hidden = true;
       warnReason = null;
-      if (box) box.hidden = true;
     },
   };
 }

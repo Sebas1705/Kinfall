@@ -144,12 +144,7 @@ describe('startRunPage', () => {
 
   it('Play twice before the import resolves loads and starts the station once', async () => {
     let release!: (h: StationHandle) => void;
-    station.start.mockImplementationOnce((host: StationHost) => {
-      return new Promise<StationHandle>((r) => {
-        release = (h) => r(h);
-        void host;
-      });
-    });
+    station.start.mockImplementationOnce(() => new Promise<StationHandle>((r) => (release = r)));
     startRunPage('hub');
     playStation();
     playStation();
@@ -187,6 +182,49 @@ describe('startRunPage', () => {
     await vi.waitFor(() => expect(document.getElementById('hub-play')!.hasAttribute('aria-busy')).toBe(false));
   });
 
+  it('Play stays busy across a hub re-render (language change) and is cleared when the player leaves', async () => {
+    station.start.mockImplementationOnce(() => new Promise<StationHandle>(() => undefined));
+    startRunPage('hub');
+    playStation();
+    await vi.waitFor(() => expect(station.start).toHaveBeenCalled());
+    const lang = document.getElementById('lang') as HTMLSelectElement;
+    lang.value = 'es';
+    lang.dispatchEvent(new Event('change'));
+    expect(document.getElementById('hub-play')!.getAttribute('aria-busy')).toBe('true');
+    document.querySelector<HTMLElement>('.hub-card[data-game="kinfall"]')!.click();
+    document.getElementById('hub-play')!.click();
+    gamesBtn().click();
+    expect(document.getElementById('hub-play')!.hasAttribute('aria-busy')).toBe(false);
+  });
+
+  it('a throw inside show() is handled like a failed load: notice, no busy, no unhandled rejection', async () => {
+    station.start.mockImplementationOnce(async () => ({
+      active: false,
+      show: () => {
+        throw new Error('boom');
+      },
+      refreshText: vi.fn(),
+      leave: vi.fn(),
+    }));
+    startRunPage('hub');
+    playStation();
+    await vi.waitFor(() => expect(failure()).toBe('Could not load. Try again.'));
+    expect(document.getElementById('hub-play')!.hasAttribute('aria-busy')).toBe(false);
+    expect(shown()).toEqual(['hub']);
+  });
+
+  it("leaving the hub does not dismiss Kinfall's own save warning", async () => {
+    startRunPage('hub');
+    const box = document.querySelector<HTMLElement>('#save-warning .save-warning')!;
+    box.querySelector('p')!.textContent = 'Could not save your run: x. You can keep playing.';
+    box.hidden = false;
+    document.querySelector<HTMLElement>('.hub-card[data-game="kinfall"]')!.click();
+    document.getElementById('hub-play')!.click();
+    expect(box.hidden).toBe(false);
+    gamesBtn().click();
+    expect(box.hidden).toBe(false);
+  });
+
   it('a failed import shows a visible dismissible notice, which the next attempt clears', async () => {
     station.start.mockRejectedValueOnce(new Error('chunk failed'));
     startRunPage('hub');
@@ -199,7 +237,7 @@ describe('startRunPage', () => {
     expect(box.hidden).toBe(true);
   });
 
-  it('a failed import announces, stays on the hub and can be retried', async () => {
+  it('a failed import shows the notice, stays on the hub and can be retried', async () => {
     station.start.mockRejectedValueOnce(new Error('chunk failed'));
     startRunPage('hub');
     playStation();

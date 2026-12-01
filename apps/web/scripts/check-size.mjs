@@ -19,7 +19,9 @@ import { fileURLToPath } from 'node:url';
 // measured 38_198, i.e. 331 B over the 37_867 that the registry flip left, and 430 B over the 0.4.0 measurement.
 // Raised again to 38_350 for the visible load-failure notice, the busy Play button and the single in-flight load
 // (measured 38_311).
-const BUDGET = 38_350;
+// Raised to 38_400 for the review fixes (busy state that survives a hub re-render, show() failure handling,
+// notice ownership): measured 38_363.
+const BUDGET = 38_400;
 // The plan allows the station to grow the initial load by 150 B over the 0.4.0 measurement. Reported on every
 // run; the line says so when the allowance is exceeded.
 const BASE_0_4_0 = 37_768;

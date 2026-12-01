@@ -99,7 +99,7 @@ export function startRunPage(entry: 'hub' | 'kinfall' | 'station' = 'hub'): void
   // Hub: the focused game survives re-renders (language change) and starts at the last game played.
   const storage = defaultStorage();
   let hubFocus: GameId = initialFocus(readLastGame(storage));
-  const renderHubScreen = () =>
+  const renderHubCard = () =>
     renderHub(byId('screen-hub'), {
       focused: hubFocus,
       onFocus: (id) => {
@@ -117,6 +117,10 @@ export function startRunPage(entry: 'hub' | 'kinfall' | 'station' = 'hub'): void
       },
       onSoon: (name) => announce(t('hub.soonAnnounce', { game: name })),
     });
+  const renderHubScreen = () => {
+    renderHubCard();
+    if (busy) showBusy(true);
+  };
   // A live region announces a change of text only: repeating the same message clears it first and
   // sets it again a moment later, so a screen reader reads it every time.
   let announceTimer: number | undefined;
@@ -141,36 +145,45 @@ export function startRunPage(entry: 'hub' | 'kinfall' | 'station' = 'hub'): void
   let load: Promise<StationHandle> | null = null;
   let token = 0;
   // The save-warning box doubles as the visible status (and is a role="status" region).
+  // Only a notice this code set is cleared by it: a Kinfall save warning in the same box is left alone.
+  let owned = false;
   const notice = (message: string | null) => {
     const box = document.querySelector<HTMLElement>('#save-warning .save-warning');
-    if (!box) return;
+    if (!box || (message === null && !owned)) return;
+    owned = message !== null;
     box.hidden = message === null;
     if (message !== null) box.querySelector('p')!.textContent = message;
   };
+  // Busy follows the load, and is applied to whichever Play button is on screen (the hub re-renders).
+  let busy = false;
+  const showBusy = (on: boolean) => {
+    busy = on;
+    const play = document.getElementById('hub-play');
+    if (on) play?.setAttribute('aria-busy', 'true');
+    else play?.removeAttribute('aria-busy');
+  };
   const leaveStation = () => {
     token++;
+    showBusy(false);
     page?.leave();
     notice(null);
   };
   const openStation = () => {
     const mine = ++token;
-    const play = document.getElementById('hub-play');
-    play?.setAttribute('aria-busy', 'true');
+    showBusy(true);
     notice(null);
     announce(t('hub.loading'));
     load ??= import('./station/stationPage').then((m) => m.startStationPage({ router, announce, storage }));
     load
-      .then(
-        (h) => {
-          page = h;
-          if (mine === token) h.show();
-        },
-        () => {
-          load = null;
-          if (mine === token) notice(t('hub.loadFailed'));
-        },
-      )
-      .then(() => play?.removeAttribute('aria-busy'));
+      .then((h) => {
+        page = h;
+        if (mine === token) h.show();
+      })
+      .catch(() => {
+        if (!page) load = null;
+        if (mine === token) notice(t('hub.loadFailed'));
+      })
+      .then(() => mine === token && showBusy(false));
   };
   const showHub = (focus: boolean) => {
     leaveStation();
