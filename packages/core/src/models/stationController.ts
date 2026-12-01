@@ -1,0 +1,171 @@
+// Station controller (presentation side, shared by the web and a future Android client): owns the
+// campaign state, saves after every accepted order, and drives a UI port. No DOM, no timers; the
+// storage, the seed source and the UI are injected. The engine never sees a clock or a random source.
+import { STATION_REJECT_KEYS } from '../platform/strings.station';
+import { t } from '../platform/i18n';
+import type { StorageLike } from '../platform/runStorage';
+import { createStationStorage } from '../platform/stationStorage';
+import { advance, endPlan as engineEndPlan } from '../station/game';
+import { applyOrder } from '../station/orders';
+import { createStation } from '../station/state';
+import type { StationState } from '../station/state';
+import type { StationContent } from '../station/types';
+import { buildShiftModel, buildStationEndModel, buildStationModel, globalActions, slotActions } from './station';
+import type { ShiftModel, SlotAction, StationEndModel, StationModel } from './station';
+
+export interface StationUi {
+  showStation(m: StationModel, opts: { focus: boolean }): void;
+  showShift(m: ShiftModel): void;
+  showEnd(m: StationEndModel): void;
+  showSavePrompt(kind: 'corrupt' | 'unavailable', error: string): void;
+  announce(message: string): void;
+}
+
+export interface StationControllerDeps {
+  content: StationContent;
+  storage: StorageLike | null;
+  ui: StationUi;
+  newSeed: () => string;
+}
+
+export interface StationController {
+  /** Resumes a valid save, otherwise starts a new campaign. A corrupt save is left in place and prompts. */
+  start(): void;
+  newCampaign(): void;
+  select(slot: number | null): void;
+  act(action: SlotAction): void;
+  endPlan(): void;
+  continue(): void;
+  discardSave(): void;
+  /** Re-renders the current phase (after a language change) without changing state. */
+  refresh(): void;
+  current(): 'station' | 'shift' | 'end';
+  /** The selected slot, or null. */
+  selected(): number | null;
+  /** The orders to offer for the selected slot (global ones only when none is selected). */
+  actions(): SlotAction[];
+}
+
+export function createStationController(deps: StationControllerDeps): StationController {
+  const { content, ui, newSeed } = deps;
+  const store = createStationStorage(deps.storage, content);
+  let state: StationState | null = null;
+  // The resolved shift, kept in memory while its report is on screen. The slot already holds the next plan.
+  let resolved: StationState | null = null;
+  let phase: 'station' | 'shift' | 'end' = 'station';
+  let selectedSlot: number | null = null;
+
+  function showStation(focus: boolean): void {
+    if (state) ui.showStation(buildStationModel(state, content), { focus });
+  }
+
+  function showEnd(): void {
+    if (state && state.result !== null) ui.showEnd(buildStationEndModel(state, content));
+  }
+
+  /** Shows the screen for `state` as loaded or just created: the plan, or the end of a finished run. */
+  function present(focus: boolean): void {
+    if (!state) return;
+    resolved = null;
+    if (state.phase === 'ended') {
+      phase = 'end';
+      showEnd();
+    } else {
+      phase = 'station';
+      showStation(focus);
+    }
+  }
+
+  function save(): void {
+    if (state) store.save(state);
+  }
+
+  function begin(): void {
+    state = createStation(newSeed(), 'campaign', content);
+    selectedSlot = null;
+    save();
+    present(true);
+  }
+
+  function start(): void {
+    const loaded = store.load();
+    if (loaded.kind === 'ok') {
+      state = loaded.state;
+      selectedSlot = null;
+      // A save normally holds a plan or the final state; a stray report is moved on to its next plan.
+      if (state.phase === 'report') {
+        state = advance(state, content);
+        save();
+      }
+      present(true);
+    } else if (loaded.kind === 'none') {
+      begin();
+    } else if (loaded.kind === 'unavailable') {
+      ui.showSavePrompt('unavailable', loaded.error);
+      begin();
+    } else {
+      ui.showSavePrompt('corrupt', loaded.error);
+    }
+  }
+
+  function rejectionReason(error: string | undefined): string {
+    return t((error !== undefined ? STATION_REJECT_KEYS[error] : undefined) ?? 'station.reject.invalid');
+  }
+
+  return {
+    start,
+    newCampaign: begin,
+    select(slot) {
+      if (phase !== 'station') return;
+      selectedSlot = slot;
+      showStation(false);
+    },
+    act(action) {
+      if (phase !== 'station' || !state) return;
+      if (!action.enabled) {
+        if (action.reason !== null) ui.announce(action.reason);
+        return;
+      }
+      const r = applyOrder(state, action.order, content);
+      if (!r.ok) {
+        ui.announce(rejectionReason(r.error));
+        return;
+      }
+      state = r.state;
+      save();
+      showStation(false);
+    },
+    endPlan() {
+      if (phase !== 'station' || !state || state.phase !== 'plan') return;
+      const after = engineEndPlan(state, content);
+      resolved = after;
+      // Save the next plan (or the final state) now: a reload mid-report resumes there, not at a repeat.
+      state = after.phase === 'ended' ? after : advance(after, content);
+      selectedSlot = null;
+      save();
+      phase = 'shift';
+      ui.showShift(buildShiftModel(after, content));
+    },
+    continue() {
+      if (phase !== 'shift' || !state) return;
+      resolved = null;
+      present(true);
+    },
+    discardSave() {
+      store.clear();
+      begin();
+    },
+    refresh() {
+      if (!state) return;
+      if (phase === 'shift' && resolved) ui.showShift(buildShiftModel(resolved, content));
+      else if (phase === 'end') showEnd();
+      else showStation(false);
+    },
+    current: () => phase,
+    selected: () => selectedSlot,
+    actions() {
+      if (!state || phase !== 'station') return [];
+      return selectedSlot === null ? globalActions(state, content) : slotActions(state, content, selectedSlot);
+    },
+  };
+}
