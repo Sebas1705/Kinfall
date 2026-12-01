@@ -55,7 +55,10 @@ export interface ShiftModel {
   ticks: { n: number; lines: string[] }[];
   event: { text: string; outcome: string } | null;
   deltas: { id: ResourceId; delta: number; label: string }[];
+  /** Ids of the crew lost during the shift (data); screens show `lostLine`. */
   lostCrew: string[];
+  /** Localised "N crew lost" line, or null when nobody was lost. */
+  lostLine: string | null;
   next: { text: string } | null;
   ended: boolean;
 }
@@ -78,6 +81,11 @@ const responseName = (eventId: string, responseId: string): string => t(`station
 
 function valueLabel(id: ResourceId, value: number): string {
   return t('station.report.delta', { resource: resourceName(id), amount: `${value} ${t(`station.unit.${id}` as StationStringKey)}` });
+}
+
+function lostLine(n: number): string | null {
+  if (n <= 0) return null;
+  return n === 1 ? t('station.report.lostOne') : t('station.report.lostMany', { n });
 }
 
 function forecastText(category: string, severity: number): string {
@@ -199,7 +207,10 @@ export function slotActions(state: StationState, content: StationContent, slot: 
       for (const c of state.crew) {
         if (c.slot === null) {
           out.push(action(state, content, { type: 'assign', crewId: c.id, slot }, `${t('station.order.assign')} ${roleName(c.role)} ${c.id}`));
-        } else if (c.slot === slot) {
+        } else if (c.slot !== slot) {
+          // S1 accepts moving a crew member straight from another slot, so offer it.
+          out.push(action(state, content, { type: 'assign', crewId: c.id, slot }, `${t('station.order.assign')} ${roleName(c.role)} ${c.id}`));
+        } else {
           out.push(action(state, content, { type: 'assign', crewId: c.id, slot: null }, `${t('station.order.unassign')} ${roleName(c.role)} ${c.id}`));
         }
       }
@@ -217,7 +228,7 @@ export function slotActions(state: StationState, content: StationContent, slot: 
 export function buildShiftModel(state: StationState, content: StationContent): ShiftModel {
   const report = state.report;
   const ended = state.phase === 'ended';
-  if (!report) return { shift: state.shift, ticks: [], event: null, deltas: [], lostCrew: [], next: null, ended };
+  if (!report) return { shift: state.shift, ticks: [], event: null, deltas: [], lostCrew: [], lostLine: null, next: null, ended };
   const ticks = report.ticks.map((tk) => {
     const lines = [RESOURCE_ORDER.map((id) => valueLabel(id, tk.resources[id])).join(', ')];
     if (tk.offline.length > 0) lines.push(t('station.report.offline', { names: [...new Set(tk.offline)].map(moduleName).join(', ') }));
@@ -238,18 +249,23 @@ export function buildShiftModel(state: StationState, content: StationContent): S
       return { id, delta: d, label: t('station.report.delta', { resource: resourceName(id), amount: d > 0 ? `+${d}` : `${d}` }) };
     }),
     lostCrew: [...report.lostCrew],
+    lostLine: lostLine(report.lostCrew.length),
     next: f ? { text: forecastText(f.category, f.severity) } : null,
     ended,
   };
 }
 
-/** The end screen: the score formula term by term (the terms add up to `stationScore`, same numbers). */
+/**
+ * The end screen: the score formula term by term (the terms add up to `stationScore`, same numbers).
+ * Throws when the run has no result yet: the end screen only exists for a finished run.
+ */
 export function buildStationEndModel(state: StationState, content: StationContent): StationEndModel {
+  if (state.result === null) throw new Error('buildStationEndModel: the run has not ended');
   const won = state.result === 'won';
   const survived = state.result === 'lost' ? state.shift - 1 : state.shift;
   const crew = state.crew.length;
   const credits = state.resources.credits;
-  let cause = '';
+  let cause = t('station.end.cause.won');
   if (!won) {
     if (crew === 0) cause = t('station.end.cause.crew');
     else if (state.noAirShifts >= MAX_NO_AIR_SHIFTS) cause = t('station.end.cause.air');

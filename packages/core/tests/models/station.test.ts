@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildShiftModel, buildStationEndModel, buildStationModel, globalActions, slotActions } from '../../src/models/station';
-import { registerStrings, setLang } from '../../src/platform/i18n';
+import { registerStrings, setLang, t } from '../../src/platform/i18n';
 import { stationEn, stationEs } from '../../src/platform/strings.station';
 import { simulateStation, replayStation } from '../../src/station/bot';
 import type { StationAction } from '../../src/station/bot';
@@ -10,6 +10,7 @@ import { advance, endPlan } from '../../src/station/game';
 import { applyOrder } from '../../src/station/orders';
 import { stationScore } from '../../src/station/score';
 import { createStation } from '../../src/station/state';
+import { validateSound } from '../station/helpers';
 import type { StationState } from '../../src/station/state';
 
 const C = STATION_CONTENT;
@@ -175,20 +176,115 @@ describe('buildStationEndModel', () => {
   });
 });
 
+function wonState(mode: 'campaign' | 'daily'): StationState {
+  const s = createStation('won', mode, C);
+  s.shift = C.scenarios[mode].shifts;
+  s.tier = mode === 'campaign' ? 3 : 2;
+  s.phase = 'ended';
+  s.result = 'won';
+  s.pendingResponse = null;
+  s.resources.credits = 123;
+  return s;
+}
+
+describe('buildStationEndModel, won and unfinished', () => {
+  for (const lang of ['en', 'es'] as const) {
+    for (const mode of ['campaign', 'daily'] as const) {
+      it(`won ${mode} (${lang}): title, cause and terms`, () => {
+        setLang(lang);
+        const s = wonState(mode);
+        expect(validateSound(s)).toBeNull();
+        const m = buildStationEndModel(s, C);
+        expect(m.result).toBe('won');
+        expect(m.title).toBe(t('station.end.won'));
+        expect(m.cause).toBe(t('station.end.cause.won'));
+        expect(m.cause).not.toBe('station.end.cause.won');
+        expect(m.cause.length).toBeGreaterThan(0);
+        expect(m.score).toBe(stationScore(s, C));
+        expect(m.lines.reduce((a, l) => a + Number(l.value), 0)).toBe(m.score);
+        setLang('en');
+      });
+    }
+  }
+
+  it('throws for a run without a result', () => {
+    expect(() => buildStationEndModel(createStation('x', 'campaign', C), C)).toThrow(/not ended/);
+  });
+});
+
+describe('lostLine', () => {
+  function withLost(ids: string[]): StationState {
+    const s = endPlan(createStation('lost', 'campaign', C), C);
+    s.report!.lostCrew = ids;
+    return s;
+  }
+  it('is null for nobody, singular for one, plural for several (en and es)', () => {
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      expect(buildShiftModel(withLost([]), C).lostLine).toBeNull();
+      const one = buildShiftModel(withLost(['c1']), C);
+      expect(one.lostLine).toBe(t('station.report.lostOne'));
+      expect(one.lostCrew).toEqual(['c1']);
+      const two = buildShiftModel(withLost(['c1', 'c2']), C).lostLine!;
+      expect(two).toContain('2');
+      expect(two).not.toBe(one.lostLine);
+      expect(two).not.toMatch(/c1|station\./);
+    }
+    setLang('en');
+  });
+});
+
+describe('slot labels and fallbacks', () => {
+  it('t() on a missing key returns the key itself', () => {
+    expect(t('station.nope.nothing' as never)).toBe('station.nope.nothing');
+  });
+
+  it('worst-case module cells stay under 60 characters', () => {
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      for (const id of Object.keys(C.modules) as (keyof typeof C.modules)[]) {
+        for (const offline of [false, true]) {
+          for (const crew of [0, 1, 3]) {
+            const s = createStation('wc', 'campaign', C);
+            s.tier = 3;
+            s.slots[19] = { moduleId: id, level: 3, health: offline ? 0 : 100, mode: null };
+            s.crew = Array.from({ length: crew }, (_, i) => ({ id: `c${i + 1}`, role: 'engineer' as const, morale: 70, slot: 19 }));
+            const label = buildStationModel(s, C).slots[19]!.label;
+            expect(label.length, label).toBeLessThan(60);
+          }
+        }
+      }
+    }
+    setLang('en');
+  });
+
+  it('offers assigning a crew member who works in another slot, and it is accepted', () => {
+    setLang('en');
+    let s = createStation('move', 'campaign', C);
+    const slots = s.slots.map((m, i) => (m && C.modules[m.moduleId].crewNeeded > 0 ? i : -1)).filter((i) => i >= 0);
+    expect(slots.length).toBeGreaterThan(1);
+    s = applyOrder(s, { type: 'assign', crewId: 'c1', slot: slots[0]! }, C).state;
+    const move = slotActions(s, C, slots[1]!).find((a) => a.order.type === 'assign' && a.order.crewId === 'c1' && a.order.slot === slots[1]);
+    expect(move?.enabled).toBe(true);
+  });
+});
+
 describe('localisation', () => {
   it('has no key falling back to its id, in en and es, and keeps labels short', () => {
     const states = botStates(30);
     const finals = ['idle', 'random', 'steady'].map((p, i) => simulateStation(`loc-${i}`, 'campaign', C, p as 'idle').state);
+    const keyIds = new Set(Object.keys(stationEn));
     for (const lang of ['en', 'es'] as const) {
       setLang(lang);
       for (const s of [...states, ...finals]) {
         const sm = buildStationModel(s, C);
         const shm = buildShiftModel(s, C);
-        const em = buildStationEndModel(s, C);
+        const em = s.result === null ? null : buildStationEndModel(s, C);
         const acts = Array.from({ length: 20 }, (_, i) => slotActions(s, C, i)).flat();
         for (const str of [...strings(sm), ...strings(shm), ...strings(em), ...strings(acts)]) {
-          expect(str, str).not.toMatch(/station\.[a-zA-Z]+\./);
-          expect(str).not.toMatch(/^station\./);
+          // A missing key renders as its own id; no rendered text may equal or contain one.
+          expect(str, str).not.toMatch(/station\.[a-zA-Z]+(\.[a-zA-Z]+)*/);
+          expect(keyIds.has(str), str).toBe(false);
         }
         for (const c of sm.slots) expect(c.label.length, c.label).toBeLessThan(60);
         for (const tk of shm.ticks) for (const l of tk.lines) expect(l.length, l).toBeLessThan(100);

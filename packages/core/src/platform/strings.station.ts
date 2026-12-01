@@ -162,7 +162,10 @@ export const stationEn = {
 
   'station.end.won': 'The station endures',
   'station.end.lost': 'The station is lost',
+  'station.end.cause.won': 'Every shift survived.',
   'station.end.cause.crew': 'Every crew member was lost.',
+  'station.report.lostOne': '1 crew member lost.',
+  'station.report.lostMany': '{n} crew members lost.',
   'station.end.cause.air': 'The station ran out of air.',
   'station.end.cause.tier': 'The shifts ran out before the hull reached tier 3.',
   'station.end.again': 'New run',
@@ -181,13 +184,8 @@ export const stationEn = {
   'station.save.discardAsk': 'Discard the saved station and start over?',
 
   'station.grid.label': 'Station grid',
-  'station.grid.cell': 'Slot {n}, row {row}, column {col}',
   'station.grid.empty': 'empty',
   'station.grid.locked': 'locked',
-  'station.grid.module': '{name}, level {level}, health {health}%',
-  'station.grid.offline': 'offline',
-  'station.grid.crew': '{n} crew assigned',
-  'station.grid.crewOne': '1 crew member assigned',
 
   'station.forecast': 'Incoming: {category}, severity {n}',
   'station.category.hazard': 'hazard',
@@ -240,7 +238,7 @@ export const stationEs: Record<StationStringKey, string> = {
   'station.module.habitat.desc': 'Alojamientos que mantienen cómoda a la tripulación.',
   'station.module.lab.name': 'Laboratorio',
   'station.module.lab.desc': 'Investigación que genera créditos.',
-  'station.module.docking.name': 'Muelle de atraque',
+  'station.module.docking.name': 'Muelle',
   'station.module.docking.desc': 'Recibe visitas y nuevos tripulantes, y trae algo de comercio.',
   'station.module.shield.name': 'Escudo',
   'station.module.shield.desc': 'Protege el casco de los peligros.',
@@ -363,7 +361,10 @@ export const stationEs: Record<StationStringKey, string> = {
 
   'station.end.won': 'La estación resiste',
   'station.end.lost': 'La estación está perdida',
+  'station.end.cause.won': 'Has sobrevivido a todos los turnos.',
   'station.end.cause.crew': 'Toda la tripulación se ha perdido.',
+  'station.report.lostOne': 'Se ha perdido 1 tripulante.',
+  'station.report.lostMany': 'Se han perdido {n} tripulantes.',
   'station.end.cause.air': 'La estación se quedó sin aire.',
   'station.end.cause.tier': 'Se acabaron los turnos sin que el casco llegara al nivel 3.',
   'station.end.again': 'Nueva partida',
@@ -382,13 +383,8 @@ export const stationEs: Record<StationStringKey, string> = {
   'station.save.discardAsk': '¿Descartar la estación guardada y empezar de nuevo?',
 
   'station.grid.label': 'Cuadrícula de la estación',
-  'station.grid.cell': 'Hueco {n}, fila {row}, columna {col}',
   'station.grid.empty': 'vacío',
   'station.grid.locked': 'bloqueado',
-  'station.grid.module': '{name}, nivel {level}, estado {health}%',
-  'station.grid.offline': 'sin energía',
-  'station.grid.crew': '{n} tripulantes asignados',
-  'station.grid.crewOne': '1 tripulante asignado',
 
   'station.forecast': 'Se acerca: {category}, gravedad {n}',
   'station.category.hazard': 'peligro',
@@ -399,9 +395,9 @@ export const stationEs: Record<StationStringKey, string> = {
   'station.crew.label': '{role}, moral {morale}',
   'station.slot.head': 'Hueco {n}',
   'station.slot.module': '{name} nivel {level}, {health}%',
-  'station.slot.moduleOff': '{name} nivel {level}, sin energía',
-  'station.slot.crew': '{n}/{needed} trip.',
-  'station.slot.crewExtra': '{n} trip.',
+  'station.slot.moduleOff': '{name} nivel {level}, averiado',
+  'station.slot.crew': '{n}/{needed} tripulantes',
+  'station.slot.crewExtra': '{n} tripulantes',
 };
 
 /** Maps the exact `error` text `applyOrder` returns to the key of its localised reason. */
