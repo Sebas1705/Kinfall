@@ -119,6 +119,8 @@ export function createStationController(deps: StationControllerDeps): StationCon
       begin();
     } else if (loaded.kind === 'unavailable') {
       ui.showSavePrompt('unavailable', loaded.error);
+      // One notice per cause: the prompt already said saving is off, so the latch starts closed.
+      saveFailing = true;
       begin();
     } else {
       ui.showSavePrompt('corrupt', loaded.error);

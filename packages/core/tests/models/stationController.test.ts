@@ -10,8 +10,8 @@ import { stationEn, stationEs } from '../../src/platform/strings.station';
 import { hashStation } from '../../src/station/codec';
 import { STATION_CONTENT } from '../../src/station/content';
 import { advance, endPlan } from '../../src/station/game';
-import { serializeStation } from '../../src/station/codec';
-import { createStation } from '../../src/station/state';
+import { serializeStation, validateStation } from '../../src/station/codec';
+import { createStation, eventForShift } from '../../src/station/state';
 
 const C = STATION_CONTENT;
 
@@ -256,6 +256,7 @@ describe('createStationController', () => {
     controller.start();
     expect(calls.prompt[0]!.kind).toBe('unavailable');
     expect(calls.station).toHaveLength(1);
+    expect(calls.saveFailed).toHaveLength(0);
     controller.endPlan();
     controller.continue();
     expect(calls.station.at(-1)!.m.shift).toBe(2);
@@ -293,14 +294,22 @@ describe('createStationController', () => {
     s = endPlan(s, C);
     expect(s.phase).toBe('report');
     const last = C.scenarios.campaign.shifts;
-    const crafted = { ...s, shift: last, report: { ...s.report!, shift: last } };
+    const crafted = {
+      ...s,
+      shift: last,
+      pendingResponse: eventForShift(s.deck, last, s.tier, C),
+      chosenResponse: null,
+      report: { ...s.report!, shift: last },
+    };
+    // The crafted save must pass the validator, so the prompt below comes from the controller, not the codec.
+    expect(validateStation(crafted, C)).toBeNull();
     const store = fakeStorage();
     store.data.set(STATION_STORAGE_KEY, serializeStation(crafted));
     const h = setup(store);
     h.controller.start();
-    // Only meaningful when the crafted state passes validation; otherwise it is corrupt for that reason.
     expect(h.calls.prompt).toHaveLength(1);
     expect(h.calls.prompt[0]!.kind).toBe('corrupt');
+    expect(h.calls.prompt[0]!.error.startsWith('Station save is stuck in a report')).toBe(true);
     expect(h.calls.station).toHaveLength(0);
     h.controller.select(1);
     h.controller.endPlan();
@@ -311,10 +320,13 @@ describe('createStationController', () => {
 
   it('gives the corrupt prompt for a wrong-version save', () => {
     const store = fakeStorage();
-    store.data.set(STATION_STORAGE_KEY, serializeStation(createStation('v', 'campaign', C)).replace('"version":1', '"version":2'));
+    const envelope = JSON.parse(serializeStation(createStation('v', 'campaign', C))) as { version: number };
+    envelope.version = 2;
+    store.data.set(STATION_STORAGE_KEY, JSON.stringify(envelope));
     const h = setup(store);
     h.controller.start();
     expect(h.calls.prompt.map((p) => p.kind)).toEqual(['corrupt']);
+    expect(h.calls.prompt[0]!.error).toContain('Unsupported station save version');
   });
 
   it('ignores a double continue and orders on the end screen', () => {
