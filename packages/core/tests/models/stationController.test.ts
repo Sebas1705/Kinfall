@@ -9,6 +9,8 @@ import { createStationStorage, STATION_STORAGE_KEY } from '../../src/platform/st
 import { stationEn, stationEs } from '../../src/platform/strings.station';
 import { hashStation } from '../../src/station/codec';
 import { STATION_CONTENT } from '../../src/station/content';
+import { advance, endPlan } from '../../src/station/game';
+import { serializeStation } from '../../src/station/codec';
 import { createStation } from '../../src/station/state';
 
 const C = STATION_CONTENT;
@@ -34,16 +36,18 @@ interface Calls {
   end: StationEndModel[];
   prompt: { kind: string; error: string }[];
   announce: string[];
+  saveFailed: string[];
 }
 
 function fakeUi(): { ui: StationUi; calls: Calls } {
-  const calls: Calls = { station: [], shift: [], end: [], prompt: [], announce: [] };
+  const calls: Calls = { station: [], shift: [], end: [], prompt: [], announce: [], saveFailed: [] };
   const ui: StationUi = {
     showStation: (m, opts) => void calls.station.push({ m, focus: opts.focus }),
     showShift: (m) => void calls.shift.push(m),
     showEnd: (m) => void calls.end.push(m),
     showSavePrompt: (kind, error) => void calls.prompt.push({ kind, error }),
     announce: (message) => void calls.announce.push(message),
+    saveFailed: (error) => void calls.saveFailed.push(error),
   };
   return { ui, calls };
 }
@@ -255,5 +259,87 @@ describe('createStationController', () => {
     controller.endPlan();
     controller.continue();
     expect(calls.station.at(-1)!.m.shift).toBe(2);
+  });
+
+  it('reports a failing autosave once per streak', () => {
+    const data = new Map<string, string>();
+    let failing = true;
+    const store: StorageLike = {
+      getItem: (k) => data.get(k) ?? null,
+      setItem: (k, v) => {
+        if (failing) throw new Error('quota');
+        data.set(k, v);
+      },
+      removeItem: (k) => void data.delete(k),
+    };
+    const { controller, calls } = setup(store);
+    controller.start();
+    expect(calls.saveFailed).toEqual(['quota']);
+    controller.select(7);
+    const acts = () => controller.actions().filter((a) => a.enabled && a.order.type !== 'hull');
+    controller.act(acts()[0]!);
+    controller.act(acts()[0]!);
+    expect(calls.saveFailed).toHaveLength(1);
+    failing = false;
+    controller.act(acts()[0]!);
+    expect(calls.saveFailed).toHaveLength(1);
+    failing = true;
+    controller.act(acts()[0]!);
+    expect(calls.saveFailed).toHaveLength(2);
+  });
+
+  it('treats a valid save stuck in a final-shift report as corrupt', () => {
+    let s = createStation('stuck', 'campaign', C);
+    s = endPlan(s, C);
+    expect(s.phase).toBe('report');
+    const last = C.scenarios.campaign.shifts;
+    const crafted = { ...s, shift: last, report: { ...s.report!, shift: last } };
+    const store = fakeStorage();
+    store.data.set(STATION_STORAGE_KEY, serializeStation(crafted));
+    const h = setup(store);
+    h.controller.start();
+    // Only meaningful when the crafted state passes validation; otherwise it is corrupt for that reason.
+    expect(h.calls.prompt).toHaveLength(1);
+    expect(h.calls.prompt[0]!.kind).toBe('corrupt');
+    expect(h.calls.station).toHaveLength(0);
+    h.controller.select(1);
+    h.controller.endPlan();
+    h.controller.refresh();
+    expect(h.calls.station).toHaveLength(0);
+    expect(advance(crafted, C)).toBe(crafted);
+  });
+
+  it('gives the corrupt prompt for a wrong-version save', () => {
+    const store = fakeStorage();
+    store.data.set(STATION_STORAGE_KEY, serializeStation(createStation('v', 'campaign', C)).replace('"version":1', '"version":2'));
+    const h = setup(store);
+    h.controller.start();
+    expect(h.calls.prompt.map((p) => p.kind)).toEqual(['corrupt']);
+  });
+
+  it('ignores a double continue and orders on the end screen', () => {
+    const h = setup();
+    h.controller.start();
+    h.controller.endPlan();
+    h.controller.continue();
+    const n = h.calls.station.length;
+    h.controller.continue();
+    expect(h.calls.station).toHaveLength(n);
+    playOut(h);
+    const hash = hashStation(savedState(h.slot));
+    h.controller.act(globalActions(createStation('s1', 'campaign', C), C)[0]!);
+    h.controller.select(2);
+    expect(hashStation(savedState(h.slot))).toBe(hash);
+    expect(h.controller.current()).toBe('end');
+  });
+
+  it('select ignores non-integer and out-of-range slots', () => {
+    const { controller, calls } = setup();
+    controller.start();
+    controller.select(2);
+    const n = calls.station.length;
+    for (const bad of [1.5, -1, 20, Number.NaN, 999]) controller.select(bad);
+    expect(controller.selected()).toBe(2);
+    expect(calls.station).toHaveLength(n);
   });
 });

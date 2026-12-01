@@ -19,6 +19,8 @@ export interface StationUi {
   showEnd(m: StationEndModel): void;
   showSavePrompt(kind: 'corrupt' | 'unavailable', error: string): void;
   announce(message: string): void;
+  /** Non-blocking: an autosave failed (called once per failing streak, again after a success then a failure). */
+  saveFailed(error: string): void;
 }
 
 export interface StationControllerDeps {
@@ -29,7 +31,10 @@ export interface StationControllerDeps {
 }
 
 export interface StationController {
-  /** Resumes a valid save, otherwise starts a new campaign. A corrupt save is left in place and prompts. */
+  /**
+   * Resumes a valid save, otherwise starts a new campaign. A corrupt save is left in place and prompts;
+   * after that there is no state, so select/act/endPlan/refresh do nothing until discardSave or newCampaign.
+   */
   start(): void;
   newCampaign(): void;
   select(slot: number | null): void;
@@ -76,8 +81,16 @@ export function createStationController(deps: StationControllerDeps): StationCon
     }
   }
 
+  let saveFailing = false;
+
   function save(): void {
-    if (state) store.save(state);
+    if (!state) return;
+    const r = store.save(state);
+    if (r.ok) saveFailing = false;
+    else if (!saveFailing) {
+      saveFailing = true;
+      ui.saveFailed(r.error);
+    }
   }
 
   function begin(): void {
@@ -93,10 +106,14 @@ export function createStationController(deps: StationControllerDeps): StationCon
       state = loaded.state;
       selectedSlot = null;
       // A save normally holds a plan or the final state; a stray report is moved on to its next plan.
+      if (state.phase === 'report') state = advance(state, content);
       if (state.phase === 'report') {
-        state = advance(state, content);
-        save();
+        // A report on the final shift has nowhere to go: the save is not one this controller could have written.
+        state = null;
+        ui.showSavePrompt('corrupt', 'Station save is stuck in a report with no next shift.');
+        return;
       }
+      if (loaded.state !== state) save();
       present(true);
     } else if (loaded.kind === 'none') {
       begin();
@@ -116,7 +133,8 @@ export function createStationController(deps: StationControllerDeps): StationCon
     start,
     newCampaign: begin,
     select(slot) {
-      if (phase !== 'station') return;
+      if (phase !== 'station' || !state) return;
+      if (slot !== null && (!Number.isInteger(slot) || slot < 0 || slot >= state.slots.length)) return;
       selectedSlot = slot;
       showStation(false);
     },
