@@ -5,14 +5,46 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LAST_GAME_KEY } from '@kinfall/core/games/registry';
 import { setLang } from '@kinfall/core/platform/i18n';
 import { startRunPage } from '../../src/view/runPage';
+import type { StationHandle, StationHost } from '../../src/view/station/stationPage';
+
+// The lazy station page is replaced by a stub that drives the router the way the real one does.
+const station = vi.hoisted(() => ({ start: vi.fn() }));
+vi.mock('../../src/view/station/stationPage', () => ({ startStationPage: station.start }));
+
+interface Stub extends StationHandle {
+  active: boolean;
+  host: StationHost;
+}
+let stub: Stub | null = null;
+const defaultStart = async (host: StationHost): Promise<StationHandle> => {
+  stub = {
+    host,
+    active: false,
+    show: vi.fn(() => {
+      stub!.active = true;
+      host.router.show('station');
+    }),
+    refreshText: vi.fn(),
+    leave: vi.fn(() => {
+      stub!.active = false;
+    }),
+  };
+  return stub;
+};
 
 const html = readFileSync(resolve(__dirname, '../../index.html'), 'utf8');
 const body = /<body>([\s\S]*)<\/body>/.exec(html)![1]!.replace(/<script[\s\S]*?<\/script>/g, '');
 
 const shown = () => [...document.querySelectorAll<HTMLElement>('[data-screen]')].filter((s) => !s.hidden).map((s) => s.dataset.screen);
+const playStation = () => {
+  document.querySelector<HTMLElement>('.hub-card[data-game="simulator"]')!.click();
+  document.getElementById('hub-play')!.click();
+};
 const gamesBtn = () => document.getElementById('hud-games') as HTMLButtonElement;
 
 beforeEach(() => {
+  stub = null;
+  station.start.mockReset().mockImplementation(defaultStart);
   setLang('en');
   localStorage.clear();
   document.body.innerHTML = body;
@@ -60,15 +92,111 @@ describe('startRunPage', () => {
     expect(shown()).toEqual(['hub']);
   });
 
-  it('playing the station announces and neither starts Kinfall nor leaves the hub', () => {
+  it('playing the station loads the lazy page, shows it, remembers the game and offers Games', async () => {
     startRunPage('hub');
-    const card = document.querySelector<HTMLElement>('.hub-card[data-game="simulator"]')!;
-    card.click();
-    card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    const live = document.querySelector('[data-announcer]')!;
+    playStation();
+    expect(live.textContent).toBe('Loading…');
+    expect(shown()).toEqual(['hub']);
+    await vi.waitFor(() => expect(shown()).toEqual(['station']));
+    expect(localStorage.getItem(LAST_GAME_KEY)).toBe('simulator');
+    expect(station.start).toHaveBeenCalledTimes(1);
+    expect(stub!.host.storage).not.toBeNull();
+  });
+
+  it('loads the lazy page once and reuses it when the station is reopened', async () => {
+    startRunPage('hub');
+    const play = playStation;
+    play();
+    await vi.waitFor(() => expect(shown()).toEqual(['station']));
+    gamesBtn().click();
+    play();
+    await vi.waitFor(() => expect(shown()).toEqual(['station']));
+    expect(station.start).toHaveBeenCalledTimes(1);
+    expect(stub!.show).toHaveBeenCalledTimes(2);
+  });
+
+  it('Games leaves the station (the handle is told) and returns to the hub', async () => {
+    startRunPage('hub');
+    playStation();
+    await vi.waitFor(() => expect(shown()).toEqual(['station']));
+    gamesBtn().click();
+    expect(stub!.leave).toHaveBeenCalledTimes(1);
     expect(shown()).toEqual(['hub']);
     expect(gamesBtn().hidden).toBe(true);
-    expect(document.querySelector('[data-announcer]')!.textContent).not.toBe('');
-    expect(localStorage.getItem(LAST_GAME_KEY)).toBe('simulator');
+  });
+
+  it('the end screen of a Kinfall run does not offer Games', async () => {
+    startRunPage('hub');
+    playStation();
+    await vi.waitFor(() => expect(shown()).toEqual(['station']));
+    const { router } = stub!.host;
+    gamesBtn().click();
+    document.querySelector<HTMLElement>('.hub-card[data-game="kinfall"]')!.click();
+    document.getElementById('hub-play')!.click();
+    router.show('end');
+    expect(gamesBtn().hidden).toBe(true);
+  });
+
+  it('a failed import announces, stays on the hub and can be retried', async () => {
+    station.start.mockRejectedValueOnce(new Error('chunk failed'));
+    startRunPage('hub');
+    playStation();
+    const live = document.querySelector('[data-announcer]')!;
+    await vi.waitFor(() => expect(live.textContent).toBe('Could not load. Try again.'));
+    expect(shown()).toEqual(['hub']);
+    expect(gamesBtn().hidden).toBe(true);
+    playStation();
+    await vi.waitFor(() => expect(shown()).toEqual(['station']));
+    expect(station.start).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaving the hub for Kinfall while the station is loading does not jump to the station', async () => {
+    let release!: (h: StationHandle) => void;
+    station.start.mockImplementationOnce(() => new Promise<StationHandle>((r) => (release = r)));
+    startRunPage('hub');
+    playStation();
+    document.querySelector<HTMLElement>('.hub-card[data-game="kinfall"]')!.click();
+    document.getElementById('hub-play')!.click();
+    await vi.waitFor(() => expect(station.start).toHaveBeenCalled());
+    expect(shown()).toEqual(['title']);
+    const show = vi.fn();
+    release({ active: false, show, refreshText: vi.fn(), leave: vi.fn() });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(show).not.toHaveBeenCalled();
+    expect(shown()).toEqual(['title']);
+  });
+
+  it('entry station opens the station directly, with its card focused on the hub behind it', async () => {
+    startRunPage('station');
+    await vi.waitFor(() => expect(shown()).toEqual(['station']));
+    gamesBtn().click();
+    expect(document.querySelector('.hub-card[data-game="simulator"]')!.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('entry station falls back to the hub when the import fails', async () => {
+    station.start.mockRejectedValueOnce(new Error('offline'));
+    startRunPage('station');
+    await vi.waitFor(() => expect(document.querySelector('[data-announcer]')!.textContent).toBe('Could not load. Try again.'));
+    expect(shown()).toEqual(['hub']);
+  });
+
+  it('a language change on the station asks the page to refresh its text', async () => {
+    startRunPage('hub');
+    playStation();
+    await vi.waitFor(() => expect(shown()).toEqual(['station']));
+    const lang = document.getElementById('lang') as HTMLSelectElement;
+    lang.value = 'es';
+    lang.dispatchEvent(new Event('change'));
+    expect(stub!.refreshText).toHaveBeenCalledTimes(1);
+  });
+
+  it('announces the loading text in Spanish', async () => {
+    setLang('es');
+    startRunPage('hub');
+    playStation();
+    expect(document.querySelector('[data-announcer]')!.textContent).toBe('Cargando…');
+    await vi.waitFor(() => expect(shown()).toEqual(['station']));
   });
 
   it('announces a soon game again when it is selected twice in a row', () => {

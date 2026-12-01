@@ -21,15 +21,16 @@ import type { GameId } from '@kinfall/core/games/registry';
 import { t } from '@kinfall/core/platform/i18n';
 import { readLastGame, writeLastGame } from '../platform/lastGame';
 import { renderHub } from './screens/hub';
+import type { StationHandle } from './station/stationPage';
 
-/** `hub` opens the game hub; `kinfall` goes straight to Kinfall's title (old deep links). */
-export function startRunPage(entry: 'hub' | 'kinfall' = 'hub'): void {
+/** `hub` opens the game hub; `kinfall` goes straight to Kinfall's title (old deep links); `station` opens the station. */
+export function startRunPage(entry: 'hub' | 'kinfall' | 'station' = 'hub'): void {
   const root = byId<HTMLElement>('screens');
   const gamesButton = byId<HTMLButtonElement>('hud-games');
   // The layout driver reads the visible screen from the router, so the router pings it on every change.
   let layout: LayoutHandle | null = null;
   const router = createRouter(root, () => {
-    // "Games" leads back to the hub; it is offered on Kinfall's title only, never mid-run.
+    // "Games" leads back to the hub; it is offered on Kinfall's title only (the station page offers it on its own screens).
     gamesButton.hidden = router.current() !== 'title';
     layout?.refresh();
   });
@@ -107,12 +108,11 @@ export function startRunPage(entry: 'hub' | 'kinfall' = 'hub'): void {
       onPlay: (id) => {
         hubFocus = id;
         writeLastGame(storage, id);
-        // The station is playable in the registry but its screens are wired in a later step:
-        // until then selecting it is a harmless announcement, never a Kinfall start.
         if (id === 'simulator') {
-          announce(t('hub.soonAnnounce', { game: t('hub.game.simulator.name') }));
+          openStation();
           return;
         }
+        page?.leave();
         controller.showTitle();
       },
       onSoon: (name) => announce(t('hub.soonAnnounce', { game: name })),
@@ -134,7 +134,20 @@ export function startRunPage(entry: 'hub' | 'kinfall' = 'hub'): void {
       if (live.textContent === '') live.textContent = message;
     }, 60);
   };
+  // The station is a lazy chunk, imported on first use and then kept. A page that finishes loading after the
+  // player left the hub (for Kinfall) does not take the screen.
+  let page: StationHandle | null = null;
+  const openStation = () => {
+    announce(t('hub.loading'));
+    import('./station/stationPage')
+      .then(async (m) => {
+        page ??= await m.startStationPage({ router, announce, storage });
+        if (router.current() === 'hub') page.show();
+      })
+      .catch(() => announce(t('hub.loadFailed')));
+  };
   const showHub = (focus: boolean) => {
+    page?.leave();
     ui.showSeed(null);
     renderHubScreen();
     router.show('hub', undefined, { focus });
@@ -143,7 +156,8 @@ export function startRunPage(entry: 'hub' | 'kinfall' = 'hub'): void {
     if (router.current() === 'hub') {
       renderHubScreen();
       router.refreshTitle();
-    } else controller.refreshText();
+    } else if (page?.active) page.refreshText();
+    else controller.refreshText();
   };
   gamesButton.addEventListener('click', () => showHub(true));
 
@@ -171,6 +185,10 @@ export function startRunPage(entry: 'hub' | 'kinfall' = 'hub'): void {
   wireScreenSheet({ button: byId<HTMLButtonElement>('hud-run'), screens: root, app: byId('app'), log: byId('run-log-panel') });
   wireFullscreenButton(byId<HTMLButtonElement>('hud-fullscreen'));
   applyI18nAttributes();
-  if (entry === 'hub') showHub(false);
-  else controller.showTitle({ focus: false });
+  if (entry === 'kinfall') controller.showTitle({ focus: false });
+  else {
+    if (entry === 'station') hubFocus = 'simulator';
+    showHub(false);
+    if (entry === 'station') openStation();
+  }
 }

@@ -182,6 +182,7 @@ export const stationEn = {
   'station.save.corrupt': 'The saved station could not be read.',
   'station.save.discard': 'Discard it',
   'station.save.discardAsk': 'Discard the saved station and start over?',
+  'station.saveFailed': 'Could not save your station: {reason}. You can keep playing.',
 
   'station.grid.label': 'Station grid',
   'station.grid.empty': 'empty',
@@ -381,6 +382,7 @@ export const stationEs: Record<StationStringKey, string> = {
   'station.save.corrupt': 'No se pudo leer la estación guardada.',
   'station.save.discard': 'Descartarla',
   'station.save.discardAsk': '¿Descartar la estación guardada y empezar de nuevo?',
+  'station.saveFailed': 'No se pudo guardar tu estación: {reason}. Puedes seguir jugando.',
 
   'station.grid.label': 'Cuadrícula de la estación',
   'station.grid.empty': 'vacío',

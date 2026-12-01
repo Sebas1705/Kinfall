@@ -123,13 +123,54 @@ test('hub: a soon card with Enter keeps the hub and announces in the live region
   const kinfall = page.locator('.hub-card[data-game="kinfall"]');
   await tabTo(page, kinfall);
   await page.keyboard.press('ArrowRight');
-  const simulator = page.locator('.hub-card[data-game="simulator"]');
-  await expect(simulator).toBeFocused();
-  await expect(simulator).toHaveAttribute('aria-disabled', 'true');
+  await page.keyboard.press('ArrowRight');
+  const survival = page.locator('.hub-card[data-game="survival"]');
+  await expect(survival).toBeFocused();
+  await expect(survival).toHaveAttribute('aria-disabled', 'true');
   await page.keyboard.press('Enter');
   await expect(hub(page)).toBeVisible();
   await expect(titleHeading(page)).toBeHidden();
-  await expect(page.locator('[data-announcer]')).toHaveText('Simulator is coming soon.');
+  await expect(page.locator('[data-announcer]')).toHaveText('Survival is coming soon.');
+});
+
+const stationHeading = (page: Page) => page.locator('#screen-station h2');
+
+test('hub: the station is playable: Enter on its card loads it, Games returns and keeps the save', async ({ page }) => {
+  await openHub(page);
+  await tabTo(page, page.locator('.hub-card[data-game="kinfall"]'));
+  await page.keyboard.press('ArrowRight');
+  const simulator = page.locator('.hub-card[data-game="simulator"]');
+  await expect(simulator).toBeFocused();
+  await expect(simulator).not.toHaveAttribute('aria-disabled', 'true');
+  await page.keyboard.press('Enter');
+  await expect(stationHeading(page)).toBeVisible();
+  await expect(stationHeading(page)).toHaveText('Station');
+  await expect(hub(page)).toBeHidden();
+  await expect(titleHeading(page)).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem('kinfall.lastGame'))).toBe('simulator');
+  expect(await page.evaluate(() => localStorage.getItem('kinfall.station.v1'))).not.toBeNull();
+  const games = page.locator('#hud-games');
+  await expect(games).toBeVisible();
+  await games.click();
+  await expect(hub(page)).toBeVisible();
+  await expect(page.locator('.hub-card[data-game="simulator"]')).toHaveAttribute('aria-checked', 'true');
+  expect(await page.evaluate(() => localStorage.getItem('kinfall.station.v1'))).not.toBeNull();
+});
+
+test('hub: the station follows the language', async ({ page }) => {
+  await openHub(page);
+  await page.locator('.hub-card[data-game="simulator"]').click();
+  await page.locator('#hub-play').click();
+  await expect(stationHeading(page)).toHaveText('Station');
+  await setLanguage(page, 'es');
+  await expect(stationHeading(page)).toHaveText('Estación');
+});
+
+test('hub: ?game=simulator opens the station directly', async ({ page }) => {
+  await page.goto('/?game=simulator');
+  await expect(stationHeading(page)).toBeVisible();
+  await expect(hub(page)).toBeHidden();
+  await expect(page.locator('#hud-games')).toBeVisible();
 });
 
 test('hub: ?game=kinfall and ?seed=ABC start at Kinfall\'s title, ?game=nope shows the hub', async ({ page }) => {
@@ -145,10 +186,17 @@ test('hub: ?game=kinfall and ?seed=ABC start at Kinfall\'s title, ?game=nope sho
 });
 
 test('hub: a stored soon game focuses Kinfall', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('kinfall.lastGame', 'simulator'));
+  await page.addInitScript(() => localStorage.setItem('kinfall.lastGame', 'survival'));
   await openHub(page);
   await expect(page.locator('.hub-card[data-game="kinfall"]')).toHaveAttribute('aria-checked', 'true');
-  await expect(page.locator('.hub-card[data-game="simulator"]')).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('.hub-card[data-game="survival"]')).toHaveAttribute('aria-checked', 'false');
+});
+
+test('hub: a stored station focuses the station card', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('kinfall.lastGame', 'simulator'));
+  await openHub(page);
+  await expect(page.locator('.hub-card[data-game="simulator"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('.hub-card[data-game="kinfall"]')).toHaveAttribute('aria-checked', 'false');
 });
 
 test('hub: Play remembers the game and the hub focuses it next time', async ({ page }) => {

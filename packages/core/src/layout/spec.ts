@@ -7,7 +7,7 @@ export type WidthClass = 'compact' | 'medium' | 'expanded';
 export type HeightClass = 'compact' | 'medium' | 'expanded';
 export type Orientation = 'landscape' | 'portrait';
 export type LayoutMode = 'console' | 'fallback';
-export type ScreenId = 'title' | 'map' | 'battle' | 'event' | 'end' | 'hub';
+export type ScreenId = 'title' | 'map' | 'battle' | 'event' | 'end' | 'hub' | 'station' | 'shift';
 
 export interface Rect {
   x: number;
@@ -90,6 +90,9 @@ export const MIN_BUDGET: Record<ScreenId, ScreenBudget> = {
   event: { landscape: 250, portrait: 460 },
   end: { landscape: 210, portrait: 330 },
   hub: { landscape: 235, portrait: 475 },
+  // Station and shift: provisional until Task 6 measures them on the web screens (as the hub's were).
+  station: { landscape: 275, portrait: 480 },
+  shift: { landscape: 250, portrait: 460 },
 };
 
 // Band heights (px at text scale 1). The HUD was measured on the web shell: 52 px, which is the
