@@ -188,6 +188,19 @@ export const stationEn = {
   'station.grid.offline': 'offline',
   'station.grid.crew': '{n} crew assigned',
   'station.grid.crewOne': '1 crew member assigned',
+
+  'station.forecast': 'Incoming: {category}, severity {n}',
+  'station.category.hazard': 'hazard',
+  'station.category.trade': 'trade',
+  'station.category.crew': 'crew matter',
+  'station.category.fault': 'fault',
+  'station.category.distress': 'distress call',
+  'station.crew.label': '{role}, morale {morale}',
+  'station.slot.head': 'Slot {n}',
+  'station.slot.module': '{name} level {level}, health {health}%',
+  'station.slot.moduleOff': '{name} level {level}, offline',
+  'station.slot.crew': '{n} of {needed} crew',
+  'station.slot.crewExtra': '{n} crew',
 } as const;
 
 export type StationStringKey = keyof typeof stationEn;
@@ -376,6 +389,19 @@ export const stationEs: Record<StationStringKey, string> = {
   'station.grid.offline': 'sin energía',
   'station.grid.crew': '{n} tripulantes asignados',
   'station.grid.crewOne': '1 tripulante asignado',
+
+  'station.forecast': 'Se acerca: {category}, gravedad {n}',
+  'station.category.hazard': 'peligro',
+  'station.category.trade': 'comercio',
+  'station.category.crew': 'asunto de tripulación',
+  'station.category.fault': 'avería',
+  'station.category.distress': 'llamada de socorro',
+  'station.crew.label': '{role}, moral {morale}',
+  'station.slot.head': 'Hueco {n}',
+  'station.slot.module': '{name} nivel {level}, {health}%',
+  'station.slot.moduleOff': '{name} nivel {level}, sin energía',
+  'station.slot.crew': '{n}/{needed} trip.',
+  'station.slot.crewExtra': '{n} trip.',
 };
 
 /** Maps the exact `error` text `applyOrder` returns to the key of its localised reason. */
