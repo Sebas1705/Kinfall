@@ -134,6 +134,7 @@ export async function startStationPage(host: StationHost): Promise<StationHandle
   const ui: StationUi = {
     showStation(m, opts) {
       corrupt = false;
+      stopShift(shiftSection);
       renderStation(stationSection, m, handlers);
       goto('station', opts);
     },
@@ -145,10 +146,11 @@ export async function startStationPage(host: StationHost): Promise<StationHandle
       if (refreshing && hadFocus) shiftSection.querySelector<HTMLElement>('[data-action="continue"]')?.focus();
     },
     showEnd(m) {
+      stopShift(shiftSection);
       renderEnd(endSection, toEndModel(m), () => controller.newCampaign());
-      // The shared screen says "New run" and shows no cause; the station's own words and the cause go in.
+      // The shared screen says "New run" and its generic note; the station's own words and the cause replace them (one note, no duplicate).
       endSection.querySelector('[data-choice="new-run"]')!.textContent = t('station.end.again');
-      endSection.querySelector('.end-score')?.after(el('p', { class: 'end-note' }, m.cause));
+      endSection.querySelector('.end-note')!.textContent = m.cause;
       goto('end', refreshing ? { focus: false } : undefined);
     },
     showSavePrompt(kind, error) {

@@ -24,6 +24,8 @@ function reducedMotion(doc: Document): boolean {
 
 /** Time between two ticks appearing. */
 export const TICK_MS = 350;
+/** Delay before the summary is put into the live region. */
+export const ANNOUNCE_MS = 100;
 
 const timers = new WeakMap<HTMLElement, number>();
 
@@ -86,8 +88,14 @@ export function renderShift(host: HTMLElement, model: ShiftModel, h: ShiftHandle
     );
     // The summary can sit below the fold of a short screen: bring it into view (nearest: no jump when it already is).
     summaryBox.scrollIntoView?.({ block: 'nearest' });
-    // One announcement of the whole summary, after the animation.
-    status.textContent = parts.join(' ');
+    // One announcement of the whole summary, after the animation. The text goes in once the region is in the
+    // page (a region that already holds text when it is inserted is not announced), and the parts are joined
+    // with full stops so a screen reader pauses between them.
+    const text = `${parts.map((p) => p.replace(/[.\s]+$/, '')).join('. ')}.`;
+    timers.set(host, window.setTimeout(() => {
+      timers.delete(host);
+      if (status.isConnected) status.textContent = text;
+    }, ANNOUNCE_MS));
   };
 
   const step = (): void => {

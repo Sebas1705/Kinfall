@@ -114,22 +114,22 @@
   line-height: 1.1;
 }
 
+/* Names wrap onto a second line (and break inside a long word) instead of being cut off, so the full name always shows. */
 .cell-text,
 .cell-meta {
   max-width: 100%;
   line-height: 1.1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  hyphens: manual;
 }
 
 .cell-text {
-  font-size: 0.65rem;
+  font-size: 0.72rem;
   font-weight: 600;
 }
 
 .cell-meta {
-  font-size: 0.6rem;
+  font-size: 0.68rem;
   color: var(--muted);
 }
 
@@ -201,6 +201,12 @@
   margin: 0;
   font-size: 0.75rem;
   color: var(--muted);
+}
+
+/* End shift: its pixel frame leaves room for two tight lines, so a long Spanish label does not spill over it. */
+#screen-station .screen-rail > .primary {
+  line-height: 1.1;
+  padding-block: 0;
 }
 
 .station-group .secondary {
@@ -281,6 +287,10 @@
   .shift-tick {
     animation: shift-in 0.2s ease-out;
   }
+}
+
+.reduce-motion .shift-tick {
+  animation: none;
 }
 
 @keyframes shift-in {

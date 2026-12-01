@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLang, t } from '@kinfall/core/platform/i18n';
+import { buildStationModel } from '@kinfall/core/models/station';
+import { STATION_CONTENT } from '@kinfall/core/station/content';
+import { createStation } from '@kinfall/core/station/state';
+import { renderStation, softBreaks } from '../../src/view/station/stationScreen';
 import { mount } from './stationHarness';
 
 const cells = (host: HTMLElement) => [...host.querySelectorAll<HTMLElement>('[role="gridcell"]')];
@@ -78,7 +82,77 @@ describe('station grid', () => {
   });
 });
 
+describe('station cell names', () => {
+  it('long words get one soft hyphen at a syllable-like place; short words are left alone', () => {
+    expect(softBreaks('Invernadero')).toBe('Inverna­dero');
+    expect(softBreaks('Greenhouse')).toBe('Green­house');
+    expect(softBreaks('bloqueado')).toBe('blo­queado');
+    expect(softBreaks('Life support')).toBe('Life support');
+    expect(softBreaks('Hábitat')).toBe('Hábitat');
+  });
+
+  it('the cell keeps the plain name in its aria-label and the full name in its text', () => {
+    const { controller, station } = mount();
+    controller.start();
+    const greenhouse = cells(station).find((c) => c.textContent!.replace(/­/g, '').includes('Greenhouse'))!;
+    expect(greenhouse.getAttribute('aria-label')).toContain('Greenhouse');
+    expect(greenhouse.getAttribute('aria-label')).not.toContain('­');
+  });
+});
+
 describe('station rail', () => {
+  it('End shift that cannot run is aria-disabled with its reason described, still focusable, and never runs', () => {
+    const { station } = mount();
+    const model = { ...buildStationModel(createStation('blocked', 'campaign', STATION_CONTENT), STATION_CONTENT), canEndPlan: false };
+    const endPlan = vi.fn();
+    renderStation(station, model, { select() {}, act() {}, endPlan, selected: () => null, actions: () => [] });
+    const end = station.querySelector<HTMLButtonElement>('button[data-action="end-shift"]')!;
+    expect(end.disabled).toBe(false);
+    expect(end.getAttribute('aria-disabled')).toBe('true');
+    const reason = document.getElementById(end.getAttribute('aria-describedby')!)!;
+    expect(reason.textContent).toBe(t('station.order.endPlanBlocked'));
+    end.focus();
+    expect(document.activeElement).toBe(end);
+    end.click();
+    expect(endPlan).not.toHaveBeenCalled();
+    // A redraw keeps the focus on it (it is found again by its key).
+    renderStation(station, model, { select() {}, act() {}, endPlan, selected: () => null, actions: () => [] });
+    expect(document.activeElement).toBe(station.querySelector('button[data-action="end-shift"]'));
+  });
+
+  it('a double click on a repeatable order gives it once; a click after the guard gives it again', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const { station } = mount();
+      const state = createStation('repeat', 'campaign', STATION_CONTENT);
+      const model = buildStationModel(state, STATION_CONTENT);
+      const act = vi.fn();
+      const h = { select() {}, act, endPlan() {}, selected: () => null, actions: () => [{ order: { type: 'recruit' as const, role: 'engineer' as const }, label: 'Recruit Engineer', enabled: true, reason: null }] };
+      renderStation(station, model, h);
+      const recruit = () => station.querySelector<HTMLButtonElement>('.station-order:not([aria-disabled="true"])[data-key*="recruit"]')!;
+      expect(recruit()).not.toBeNull();
+      recruit().click();
+      recruit().click();
+      expect(act).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(500);
+      recruit().click();
+      expect(act).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('End shift double activation is blocked by the guard (also from a keyboard repeat)', () => {
+    const { controller, station } = mount();
+    controller.start();
+    const spy = vi.spyOn(controller, 'endPlan');
+    const end = station.querySelector<HTMLButtonElement>('button[data-action="end-shift"]')!;
+    end.click();
+    end.click();
+    end.click();
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
   it('End shift is a real button that runs its handler once on double activation', () => {
     const { controller, station } = mount();
     controller.start();

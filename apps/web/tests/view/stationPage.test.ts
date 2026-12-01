@@ -260,6 +260,27 @@ describe('station screens in the page', () => {
     }
   });
 
+  it('a language change mid-animation leaves no timer behind and does not fire the old one', async () => {
+    vi.useFakeTimers();
+    try {
+      const page = await startStationPage(makeHost(memory()));
+      page.show();
+      endShift().click();
+      vi.advanceTimersByTime(350 * 2);
+      expect(document.querySelectorAll('#screen-shift .shift-tick')).toHaveLength(2);
+      setLang('es');
+      page.refreshText();
+      // Redrawn at once in Spanish (no replay), and the announcement is the only thing still scheduled.
+      expect(document.querySelectorAll('#screen-shift .shift-tick')).toHaveLength(6);
+      vi.advanceTimersByTime(5000);
+      expect(document.querySelectorAll('#screen-shift .shift-tick')).toHaveLength(6);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(document.querySelector('#screen-shift [role="status"]')!.textContent).toMatch(/Energía|Aire|Suministros|Sin cambios/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('leaving mid-animation cancels the timers', async () => {
     vi.useFakeTimers();
     try {
@@ -295,6 +316,10 @@ describe('station screens in the page', () => {
     expect(end.querySelector('h2')!.classList.contains('win')).toBe(true);
     expect(end.textContent).toContain('Every shift survived.');
     expect(end.textContent).toContain('Shifts survived: 1 x 100 = 100');
+    // One note on the card (the cause), no generic restart line and no second note.
+    expect(end.querySelectorAll('.end-note')).toHaveLength(1);
+    expect(end.querySelector('.end-note')!.textContent).toBe('Every shift survived.');
+    expect(end.textContent).not.toContain('The run is over');
     const again = end.querySelector<HTMLButtonElement>('[data-choice="new-run"]')!;
     expect(again.textContent).toBe('New run');
     again.click();

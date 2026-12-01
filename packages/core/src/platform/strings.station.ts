@@ -116,6 +116,7 @@ export const stationEn = {
   'station.order.recruit': 'Recruit',
   'station.order.respond': 'Respond',
   'station.order.endPlan': 'End shift',
+  'station.order.endPlanBlocked': 'The shift cannot be ended right now.',
   'station.order.cost': '{cost} cr',
 
   'station.reject.notPlanPhase': 'Orders can only be given while planning.',
@@ -342,6 +343,7 @@ export const stationEs: Record<StationStringKey, string> = {
   'station.order.recruit': 'Reclutar',
   'station.order.respond': 'Responder',
   'station.order.endPlan': 'Terminar turno',
+  'station.order.endPlanBlocked': 'El turno no se puede terminar ahora.',
   'station.order.cost': '{cost} cr',
 
   'station.reject.notPlanPhase': 'Solo se pueden dar órdenes mientras se planifica.',

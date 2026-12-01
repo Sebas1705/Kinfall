@@ -28,6 +28,9 @@ const BAR_MAX = { power: 100, air: 100, supplies: 100, credits: 200 } as const;
 const SLOT_ORDERS = new Set(['build', 'upgrade', 'repair', 'assign', 'mode']);
 
 let nextId = 0;
+/** A second activation of the same order this soon after the first is a double click or a held key, not a new order. */
+const REPEAT_GUARD_MS = 400;
+const lastActs = new WeakMap<HTMLElement, { key: string; at: number }>();
 const sheets = new WeakMap<HTMLElement, SheetHandle>();
 
 const moduleName = (id: string): string => t(`station.module.${id}.name` as StationStringKey);
@@ -37,18 +40,39 @@ export function closeStationSheet(host: HTMLElement): void {
   sheets.get(host)?.close();
 }
 
+const VOWEL = /[aeiouyáéíóúü]/i;
+/**
+ * Long words get one soft hyphen near their middle, at a vowel followed by a consonant, so a name that does not
+ * fit a narrow cell breaks like "Inverna-dero" and not anywhere. Only the visible text carries it: the cell's
+ * aria-label is the plain name.
+ */
+export function softBreaks(text: string): string {
+  const v = (ch: string | undefined): boolean => ch !== undefined && VOWEL.test(ch);
+  return text.replace(/\p{L}{8,}/gu, (word) => {
+    const mid = word.length / 2;
+    // Preferred: before a consonant that starts a syllable (vowel, consonant, vowel); else between two consonants.
+    const tiers = [(i: number) => v(word[i - 1]) && !v(word[i]) && v(word[i + 1]), (i: number) => !v(word[i - 1]) && !v(word[i])];
+    for (const fits of tiers) {
+      let best = -1;
+      for (let i = 3; i <= word.length - 3; i++) if (fits(i) && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i;
+      if (best >= 0) return `${word.slice(0, best)}\u00AD${word.slice(best)}`;
+    }
+    return word;
+  });
+}
+
 function cellContent(cell: SlotCell): Node[] {
   if (cell.state === 'locked') {
-    return [el('span', { class: 'cell-glyph', 'aria-hidden': 'true' }, 'x'), el('span', { class: 'cell-text' }, t('station.grid.locked'))];
+    return [el('span', { class: 'cell-glyph', 'aria-hidden': 'true' }, 'x'), el('span', { class: 'cell-text' }, softBreaks(t('station.grid.locked')))];
   }
   if (cell.state === 'empty') {
-    return [el('span', { class: 'cell-glyph', 'aria-hidden': 'true' }, '+'), el('span', { class: 'cell-text' }, t('station.grid.empty'))];
+    return [el('span', { class: 'cell-glyph', 'aria-hidden': 'true' }, '+'), el('span', { class: 'cell-text' }, softBreaks(t('station.grid.empty')))];
   }
   const name = moduleName(cell.moduleId!);
   const status = cell.offline ? t('station.cell.offline') : `${cell.health}%`;
   const parts: Node[] = [
     el('span', { class: 'cell-glyph', 'aria-hidden': 'true' }, name.slice(0, 1).toUpperCase()),
-    el('span', { class: 'cell-text' }, name),
+    el('span', { class: 'cell-text' }, softBreaks(name)),
     el('span', { class: 'cell-meta' }, `L${cell.level} · ${status}`),
   ];
   if (cell.crewNeeded! > 0 || cell.crew! > 0) {
@@ -201,11 +225,23 @@ export function renderStation(host: HTMLElement, model: StationModel, h: Station
 
   // ---- the rail ----
   let ended = false;
-  const endShift = el('button', { type: 'button', class: 'primary', 'data-action': 'end-shift', 'data-key': 'end-shift' }, t('station.order.endPlan'));
-  endShift.disabled = !model.canEndPlan;
+  // Not natively disabled: it stays focusable (so the focus restore cannot fall through) and says why in text.
+  const endReasonId = `station-reason-${++nextId}`;
+  const endShift = el(
+    'button',
+    {
+      type: 'button',
+      class: 'primary',
+      'data-action': 'end-shift',
+      'data-key': 'end-shift',
+      'aria-disabled': model.canEndPlan ? undefined : 'true',
+      'aria-describedby': model.canEndPlan ? undefined : endReasonId,
+    },
+    t('station.order.endPlan'),
+  );
   endShift.addEventListener('click', () => {
     // The screen is replaced when the shift ends; until then a second activation must not run it again.
-    if (ended) return;
+    if (!model.canEndPlan || ended) return;
     ended = true;
     h.endPlan();
   });
@@ -223,7 +259,15 @@ export function renderStation(host: HTMLElement, model: StationModel, h: Station
       },
       a.label,
     );
-    b.addEventListener('click', () => h.act(a));
+    b.addEventListener('click', () => {
+      const key = JSON.stringify(a.order);
+      const now = Date.now();
+      // The redrawn button receives the second click of a double click: let it through only once the guard has passed.
+      const last = lastActs.get(host);
+      if (a.enabled && last?.key === key && now - last.at < REPEAT_GUARD_MS) return;
+      if (a.enabled) lastActs.set(host, { key, at: now });
+      h.act(a);
+    });
     return el('div', { class: 'station-order-item' }, b, reasonId ? el('p', { class: 'station-reason', id: reasonId }, a.reason ?? '') : null);
   };
   const group = (title: StationStringKey, items: HTMLElement[]): HTMLElement | null =>
@@ -254,6 +298,7 @@ export function renderStation(host: HTMLElement, model: StationModel, h: Station
     { class: 'screen-rail' },
     el('p', { class: 'station-orders' }, t('station.orders', { n: model.orders })),
     endShift,
+    model.canEndPlan ? null : el('p', { class: 'station-reason', id: endReasonId }, t('station.order.endPlanBlocked')),
     responseGroup,
     selectedCell ? el('p', { class: 'station-selected' }, selectedCell.label) : null,
     buildOpen ? el('div', { class: 'station-group' }, buildOpen) : null,

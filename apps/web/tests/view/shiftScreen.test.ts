@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLang, t } from '@kinfall/core/platform/i18n';
+import { ANNOUNCE_MS } from '../../src/view/station/shiftScreen';
 import { mount } from './stationHarness';
 
+import { stopShift as stopShiftFor } from '../../src/view/station/shiftScreen';
 const ticks = (host: HTMLElement) => host.querySelectorAll('.shift-tick');
 const press = (host: HTMLElement) => host.querySelector<HTMLButtonElement>('button[data-action="continue"]')!;
 
@@ -51,6 +53,9 @@ describe('shift screen', () => {
     expect(status.textContent).toBe('');
     expect(shift.querySelector('.shift-ticks')!.getAttribute('aria-busy')).toBe('true');
     vi.advanceTimersByTime(350 * 6);
+    // The text goes into the live region once it is in the page, a moment after the report.
+    expect(status.textContent).toBe('');
+    vi.advanceTimersByTime(ANNOUNCE_MS);
     expect(status.textContent!.length).toBeGreaterThan(0);
     expect(shift.querySelector('.shift-ticks')!.hasAttribute('aria-busy')).toBe(false);
   });
@@ -59,7 +64,29 @@ describe('shift screen', () => {
     const { controller, shift } = setup(true);
     controller.endPlan();
     expect(ticks(shift)).toHaveLength(6);
+    vi.advanceTimersByTime(ANNOUNCE_MS);
     expect(shift.querySelector('[role="status"]')!.textContent!.length).toBeGreaterThan(0);
+  });
+
+  it('announces the summary with a full stop between its parts and one trailing', () => {
+    const { controller, shift } = setup(true);
+    controller.endPlan();
+    vi.advanceTimersByTime(ANNOUNCE_MS);
+    const said = shift.querySelector('[role="status"]')!.textContent!;
+    const shown = [...shift.querySelectorAll('.shift-summary p')].map((p) => p.textContent!.replace(/[.\s]+$/, ''));
+    expect(said).toBe(`${shown.join('. ')}.`);
+    expect(said).not.toMatch(/\.\.|\s\s/);
+  });
+
+  it('leaving the report cancels the tick and announcement timers', () => {
+    const { controller, shift } = setup();
+    controller.endPlan();
+    vi.advanceTimersByTime(350 * 2);
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    controller.continue();
+    // The harness shows the station without stopping the shift itself; the page does, and so does Continue's skip.
+    stopShiftFor(shift);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('Continue mid-animation skips to the end without continuing; the next press continues once', () => {
