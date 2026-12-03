@@ -65,6 +65,9 @@ The campaign is not winnable by the steady bot; phase S4 retunes it. Do not read
 - No button abandons a campaign in progress. The daily scenario, share codes, result sharing and unlocks are not offered (S4).
 - A reload during a report lands on the next plan; that report is not shown again.
 - The workshop module and the engineer, botanist and pilot roles have no rule of their own yet.
+- A module that needs crew produces nothing while nobody is assigned to it. The [design spec](../specs/2026-11-29-station-simulator-design.md) says an unassigned module runs at low output.
+- Two module descriptions in the game (es and en) promise effects the rules do not have: the greenhouse "lifts morale", and the workshop "turns spare parts into supplies and quicker repairs".
+- A successful order is not announced to screen readers; only a refused one is.
 
 ## Owner checklist
 

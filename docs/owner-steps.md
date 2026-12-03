@@ -18,7 +18,7 @@ The web station (branch `feat/station-web`, [how it works](station.md)) was test
 2. **Text at 150%:** the fallback scrolls, **End shift** and **Continue** stay whole and reachable, and every slot can be reached.
 3. **Touch:** every slot and button is easy to hit; an empty slot opens the build sheet; a double tap on an order gives it once.
 4. **Compact cell:** judge whether the marks (`x` offline, `!` damaged, hollow circle short of crew) are understandable without a legend, whether the cell text is readable, and how long Spanish names break ("Invernadero").
-5. **Screen reader** (TalkBack on Android, VoiceOver on an iPhone): slot names carry level, health and crew; each order result and refusal is read; the report is read once, after the ticks.
+5. **Screen reader** (TalkBack on Android, VoiceOver on an iPhone): the name of a slot with a module carries its level, health (or offline) and crew; a refused order is read with its reason; a successful order is not announced (a known gap), so judge whether the control that keeps the focus tells you enough; the report is read once, after the ticks.
 6. **Save:** reload during the plan (same state) and during the report (next shift); close the browser and reopen; **Games** and back; then open Kinfall and check its save is untouched.
 7. **Reduced motion** (system setting): the report appears at once.
 8. **Other browsers:** repeat a shift in Firefox and Safari.

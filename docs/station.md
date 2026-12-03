@@ -6,14 +6,14 @@ Design: [station simulator spec](superpowers/specs/2026-11-29-station-simulator-
 
 ## How it is played
 
-Open the web game and press **Play** on the Station card, or open `/?game=simulator`. A valid save resumes at once; otherwise a new campaign starts.
+Open the web game and press **Play** on the Station card, or open `/?game=simulator`. A valid save resumes at once and with no save a new campaign starts; a damaged save is reported instead and nothing starts until you discard it (see [Save slot](#save-slot)).
 
 A campaign is 30 shifts. The station starts with a reactor, a solar array, life support, a greenhouse and a habitat, three crew (engineer, botanist, medic), nobody assigned, and 20 power, 30 air, 30 supplies and 60 credits.
 
 Each shift has two steps:
 
-1. **Plan.** Spend up to 4 orders: build, upgrade, repair, assign or unassign crew, set a module's mode (greenhouse: food or oxygen), expand the hull, recruit, or answer the announced event. The forecast gives the event's category and severity, never its result. A response costs one order (some also cost credits); doing nothing is always possible. An order that cannot be given stays listed with the reason.
-2. **Report.** **End shift** resolves six ticks; the event applies at tick 3. The report shows the ticks, the resource changes, the event's outcome, crew lost and the next forecast. **Continue** during the animation shows the rest at once; the next press goes back to the plan. With reduced motion the whole report appears immediately.
+1. **Plan.** Spend up to 4 orders: build, upgrade, repair, assign or unassign crew, set a module's mode (greenhouse: food or oxygen), expand the hull, recruit, or answer the announced event. The forecast gives the event's category and severity, never its result. A response costs one order (some also cost credits); doing nothing is always possible. Most orders that cannot be given stay listed with the reason (for example one you cannot pay for). Some are left out instead: upgrading a module at level 3, repairing an undamaged one, setting the current mode, building a module the hull tier or the unlocks do not allow, and expanding the hull at tier 3.
+2. **Report.** **End shift** resolves six ticks; the event applies at tick 3. The report shows the six ticks, the resource changes, the event's outcome, crew lost and the next forecast. In every window, each tick writes the resource values without units and counts the offline modules, and the summary names those modules once. **Continue** during the animation shows the rest at once; the next press goes back to the plan, or to the end screen when the campaign is over. With reduced motion the whole report appears immediately.
 
 Rules worth knowing:
 
@@ -56,7 +56,7 @@ Grid keys: arrows move between slots, Home and End go to the ends of a row, Ente
 To hold that, small console regions (rem container queries in `station.css`) use a compact face:
 
 - A grid cell shows the module name plus a mark: `x` offline (also a dashed border and a struck name), `!` damaged, a hollow circle for short of crew. Level, health and crew are in the **Details** sheet and in the cell's accessible name.
-- The report sets its ticks in two columns, writes values without units, counts offline modules per tick and names them once.
+- The report sets its ticks in two columns, in smaller type.
 
 Roomier windows keep the full cell face. An Android client shares these budgets and needs its own compaction.
 
