@@ -13,7 +13,7 @@ The second hub card is now playable on the web: station plan, build sheet, shift
 | Build | `npm run build` | ok |
 | Size budget | `npm run size` | initial load 38,388 of 38,400 bytes gzipped; station chunk 21,366 of 21,500; scene art 24,205 of 60,000 |
 | Web e2e, Microsoft Edge | `npm run test:e2e` (projects `chromium`, `mobile`, `phone-landscape`, `phone-portrait`) | 673 passed, 407 skipped (project and viewport gating), 0 failed, 10.5 min |
-| Mobile unit tests | `npm run test:mobile` (Jest) | **failing:** 34 tests in 4 suites failed, 1293 passed (see below) |
+| Mobile unit tests | `npm run test:mobile` (Jest) | 49 suites, 1341 tests passed, on the later mobile fix (see below) |
 | Station bots | `npm run bots:station` (500 seeds per row) | see Balance |
 | Golden files | `git diff main --stat -- packages/core/tests/golden` | only the new `station.golden.json` (S1); the Kinfall goldens (battle, run, art) are unchanged |
 
@@ -36,9 +36,11 @@ None of the following is claimed as verified.
 - A failed load of the station chunk was tested against the Vite dev server only, not against a built, hashed chunk.
 - The repository has no `docs` or `lint` npm script, so no automated documentation check ran.
 
-## Mobile tests are red on this branch
+## Mobile keeps the station "coming soon"
 
-The shared registry now marks `simulator` playable, and the Android hub reads it. Four suites that expect a "coming soon" card fail: `runMetrics`, `HubScreen`, `TitleScreen` and `navigation` (34 tests). The Android hub has no station screen to open: its **Play** goes to Kinfall's title (`apps/mobile/src/navigation/AppNavigator.tsx`). Do not build or tag an Android release from this state.
+At `9939e0e` the mobile tests were red: the shared registry marks `simulator` playable and the Android hub read it, so 34 tests in 4 suites (`runMetrics`, `HubScreen`, `TitleScreen`, `navigation`) failed, 1293 passed, and **Play** on the card opened Kinfall's title.
+
+Fixed after this note by a mobile-only override, `apps/mobile/src/platform/games.ts`: the app presents `simulator` as "coming soon" with its earlier name and tagline (Simulator / Simulador), and focuses Kinfall for a stored last game of `simulator`. The shared registry and the web are unchanged. With it, the full mobile Jest run passes (49 suites, 1341 tests), as do `npx vitest run` (82 files, 1439 tests), `npm run typecheck`, `npm run build` and `npm run size` (initial load still 38,388 bytes), and `expo export --platform android` bundles. No emulator or device run. The override is temporary: the Android station phase (S3) removes it with its test.
 
 ## Balance
 

@@ -12,7 +12,7 @@ import { MIN_BUDGET, effectiveTextScale, layoutSpec, type ScreenId } from '@kinf
 import { setLang, speciesName, t } from '@kinfall/core/platform/i18n';
 import { startRun } from '@kinfall/core/sim/run/run';
 
-import { GAMES } from '@kinfall/core/games/registry';
+import { GAMES } from '../../src/platform/games';
 
 import { FONT_SCALES, WINDOW_SIZES, consoleRows, fallbackRows, type ConsoleRow } from '../../test-utils/consoleRows';
 import { lineHeight, messageHeight, MESSAGE_SIZE } from '../../src/screens/battleMetrics';

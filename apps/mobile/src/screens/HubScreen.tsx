@@ -6,13 +6,14 @@
 // announcement on iOS) instead of playing. The last game played is read on mount from AsyncStorage
 // (platform/lastGame): Kinfall is focused from the first frame, so it never flickers. Mirrors the web
 // hub (apps/web/src/view/screens/hub.ts). Sizes are in hubMetrics, which the fit tests prove.
-import { GAMES, findGame, initialFocus, type GameDef, type GameId } from '@kinfall/core/games/registry';
+import type { GameDef, GameId } from '@kinfall/core/games/registry';
 import { effectiveTextScale } from '@kinfall/core/layout/spec';
 import { t } from '@kinfall/core/platform/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useAnnounce } from '../platform/announce';
+import { GAMES, findGame, initialFocus } from '../platform/games';
 import { readLastGame, writeLastGame } from '../platform/lastGame';
 import { useLang } from '../platform/LangContext';
 import { useTextSize } from '../platform/textSizeSetting';

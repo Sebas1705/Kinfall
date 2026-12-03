@@ -4,8 +4,9 @@
 // badge on one row, which keeps the three cards within a phone's portrait primary region); the rail
 // holds Play. In landscape the one-line announcement of a game that is not playable yet is reserved
 // under the cards (battleMetrics.messageHeight); in portrait it sits in the info band.
-import { GAMES, type GameDef } from '@kinfall/core/games/registry';
+import type { GameDef } from '@kinfall/core/games/registry';
 
+import { GAMES } from '../platform/games';
 import { lineHeight, messageHeight, RAIL_GAP } from './battleMetrics';
 import { textLines } from './textFit';
 import { buttonHeight } from './titleMetrics';

@@ -1,6 +1,6 @@
 # Station (the second game)
 
-A turn-based space station manager, the second card of the game hub. **"Station" / "Estación" is a provisional display name**; the registry id is `simulator`. The rules live in `packages/core/src/station/` (phase S1) and the web screens in `apps/web/src/view/station/` (phase S2). Android has no station screens yet (phase S3).
+A turn-based space station manager, the second card of the game hub. **"Station" / "Estación" is a provisional display name**; the registry id is `simulator`. The rules live in `packages/core/src/station/` (phase S1) and the web screens in `apps/web/src/view/station/` (phase S2). Android has no station screens yet (phase S3): its hub shows the card as "coming soon" under the earlier name Simulator / Simulador, through a temporary override (`apps/mobile/src/platform/games.ts`) that S3 removes.
 
 Design: [station simulator spec](superpowers/specs/2026-11-29-station-simulator-design.md). Plans: [S1 core](superpowers/plans/2026-11-30-station-core-simulation.md), [S2 web screens](superpowers/plans/2026-12-01-station-web-screens.md). What was and was not tested: [QA note](superpowers/notes/2026-12-03-station-web-qa.md). Where this page and the spec differ, this page describes the code.
 

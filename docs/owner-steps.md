@@ -23,7 +23,7 @@ The web station (branch `feat/station-web`, [how it works](station.md)) was test
 7. **Reduced motion** (system setting): the report appears at once.
 8. **Other browsers:** repeat a shift in Firefox and Safari.
 
-Android has no station screens yet (phase S3). On this branch the Android hub reads the shared registry, which marks the station playable, so its **Play** there opens Kinfall's title and 34 Jest tests in 4 suites fail. Do not build or tag an Android release from this branch as it is.
+Android has no station screens yet (phase S3), so its hub still shows the card as "coming soon" under its earlier name, Simulator / Simulador (a temporary override in `apps/mobile/src/platform/games.ts`, to be removed in S3). That is covered by Jest only: nothing of it was run on an emulator or a device.
 
 ## Real-phone checks for 0.4.0 (game hub)
 
