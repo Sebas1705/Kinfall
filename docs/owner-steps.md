@@ -10,6 +10,21 @@ State after the React Native plan ([tasks 1-10](superpowers/plans/2026-11-16-rea
 - **Firebase:** project `kinfall-sebas1705` (Kinfall), Android app `es.sebas1705.kinfall` with the key's SHA-1 and SHA-256, App Distribution group `testers` (no testers yet), CI service account `kinfall-ci` with only the App Distribution Admin role (key in Doppler).
 - **Pipeline:** `scripts/distribute-android.sh` (with `--dry-run`) and the workflow `.github/workflows/distribute-android.yml` (manual at first; since branch `kinfall-rename` it also uploads on pushed `vX.Y.Z` tags); the first release (0.1.0, versionCode 108) was uploaded to group `testers`. On the emulator the same build started without Metro, played in English and Spanish, resumed a battle after a force stop, followed dark mode and passed the self test on Hermes. Details: [docs/distribution.md](distribution.md).
 
+## Real-phone checks for the web station
+
+The web station (branch `feat/station-web`, [how it works](station.md)) was tested with Playwright on Microsoft Edge only, with phone-sized viewports; no phone, Firefox, WebKit or screen reader was used ([QA note](superpowers/notes/2026-12-03-station-web-qa.md)). Do these on a real phone before shipping it. To reach the build from a phone on the same network: `npm run build`, then `npx vite preview --host` inside `apps/web`, and open `/?game=simulator` on the printed network address (not tried yet).
+
+1. **Fit, in both orientations, in Spanish and English, text 100% and 130%:** the plan and the shift report need no page scroll, with the browser's own bars showing too (they make the window smaller than the screen; note the sizes where it turns into the scrolling fallback).
+2. **Text at 150%:** the fallback scrolls, **End shift** and **Continue** stay whole and reachable, and every slot can be reached.
+3. **Touch:** every slot and button is easy to hit; an empty slot opens the build sheet; a double tap on an order gives it once.
+4. **Compact cell:** judge whether the marks (`x` offline, `!` damaged, hollow circle short of crew) are understandable without a legend, whether the cell text is readable, and how long Spanish names break ("Invernadero").
+5. **Screen reader** (TalkBack on Android, VoiceOver on an iPhone): slot names carry level, health and crew; each order result and refusal is read; the report is read once, after the ticks.
+6. **Save:** reload during the plan (same state) and during the report (next shift); close the browser and reopen; **Games** and back; then open Kinfall and check its save is untouched.
+7. **Reduced motion** (system setting): the report appears at once.
+8. **Other browsers:** repeat a shift in Firefox and Safari.
+
+Android has no station screens yet (phase S3). On this branch the Android hub reads the shared registry, which marks the station playable, so its **Play** there opens Kinfall's title and 34 Jest tests in 4 suites fail. Do not build or tag an Android release from this branch as it is.
+
 ## Real-phone checks for 0.4.0 (game hub)
 
 The 0.4.0 build opens on a game hub (Kinfall plus two "coming soon" cards) before the title. It is automated as far as Jest and Playwright go; nothing below was run on an emulator or a device, see the [QA note](superpowers/notes/2026-11-23-game-hub-qa.md). Do these on a real Android phone with the 0.4.0 build before tagging (tagging 0.4.0 waits on these checks):

@@ -1,0 +1,69 @@
+# Station web screens (S2): QA note
+
+Date: 2026-12-03. Branch `feat/station-web`, stacked on `feat/station-design` (S1). Code state: commit `9939e0e`; the commit that adds this note changes documentation only. This note says what was run, what was not, what is known to be limited, and what the owner still has to check. Nothing was pushed, merged, tagged or released, and no version was bumped.
+
+The second hub card is now playable on the web: station plan, build sheet, shift report and end screen, saved under `kinfall.station.v1`, in Spanish and English, in a lazy chunk. How it works: [docs/station.md](../../station.md). "Station" / "Estación" is a provisional name.
+
+## What was run (automated, on the development PC, Windows, 2026-12-03)
+
+| Check | Command | Result |
+|---|---|---|
+| Core and web unit tests | `npx vitest run` | 82 files, 1439 tests passed |
+| Typecheck, all workspaces | `npm run typecheck` | clean |
+| Build | `npm run build` | ok |
+| Size budget | `npm run size` | initial load 38,388 of 38,400 bytes gzipped; station chunk 21,366 of 21,500; scene art 24,205 of 60,000 |
+| Web e2e, Microsoft Edge | `npm run test:e2e` (projects `chromium`, `mobile`, `phone-landscape`, `phone-portrait`) | 673 passed, 407 skipped (project and viewport gating), 0 failed, 10.5 min |
+| Mobile unit tests | `npm run test:mobile` (Jest) | **failing:** 34 tests in 4 suites failed, 1293 passed (see below) |
+| Station bots | `npm run bots:station` (500 seeds per row) | see Balance |
+| Golden files | `git diff main --stat -- packages/core/tests/golden` | only the new `station.golden.json` (S1); the Kinfall goldens (battle, run, art) are unchanged |
+
+What the station e2e covers:
+
+- Flows (`station.spec.ts`): a keyboard-only shift with a build, a reload at the next plan and in the middle of a report, a rejected order, the language switch, a do-nothing campaign to the lost end and a new run, a damaged save, **Games** keeping the save, Kinfall's own save slot, reduced motion, grid arrow keys.
+- Fit (`station-fit.spec.ts`): worst-case saves (fresh, a tier 1 station with one build, a full tier 1, a full tier 3 with the longest Spanish names, a blackout, lost crew), plan and report, es/en, text 100%, 130% and 150%. Both screens are consoles at 640x360 and 360x640 (100% and 130%), and fit at the budget heights (276 landscape, 492 portrait) for widths 640, 914, 360 and 320.
+- Layout and accessibility (`station-layout.spec.ts`, `station-a11y.spec.ts`): the scrolling fallback beyond the budgets, 44 px targets, axe on the plan, build sheet, report and end screens (es/en, light/dark, text 130%), focus, announcements, labels.
+
+The win card is covered by unit tests with hand-built states, because no bot wins the campaign.
+
+## What was not run
+
+None of the following is claimed as verified.
+
+- No physical phone or other device, and no real screen reader (TalkBack, VoiceOver, NVDA). Phone sizes are Playwright viewports in desktop Microsoft Edge.
+- No Firefox and no WebKit. Nothing from this branch has run in CI.
+- Android: the station screens were not started (phase S3). No emulator run, no APK.
+- 200% text on the web: the text-size slider stops at 150%.
+- A failed load of the station chunk was tested against the Vite dev server only, not against a built, hashed chunk.
+- The repository has no `docs` or `lint` npm script, so no automated documentation check ran.
+
+## Mobile tests are red on this branch
+
+The shared registry now marks `simulator` playable, and the Android hub reads it. Four suites that expect a "coming soon" card fail: `runMetrics`, `HubScreen`, `TitleScreen` and `navigation` (34 tests). The Android hub has no station screen to open: its **Play** goes to Kinfall's title (`apps/mobile/src/navigation/AppNavigator.tsx`). Do not build or tag an Android release from this state.
+
+## Balance
+
+The campaign is not winnable by the steady bot; phase S4 retunes it. Do not read the numbers as difficulty targets.
+
+| Policy | Campaign: win rate, mean shifts | Daily scenario (core only): win rate, mean shifts |
+|---|---|---|
+| idle | 0.0%, 3.0 | 0.0%, 3.0 |
+| random | 0.0%, 6.6 | 11.2%, 5.2 |
+| steady | 0.0%, 30.0 | 100.0%, 12.0 |
+
+## Known limitations
+
+- The initial web load grew by 620 bytes over 0.4.0 (38,388 against 37,768). The plan allowed 150: the allowance is **exceeded**. `BUDGET` is 38,400, which leaves 12 bytes of headroom, and a different zlib could change the result at that margin. The station chunk has 134 bytes of headroom under its 21,500.
+- At phone sizes the grid cell shows only the name and a mark; level, health and crew are in the **Details** sheet and the accessible name. The marks have no legend, and the hollow circle for "short of crew" is not self-explanatory. Locked and offline cells both use an `x`.
+- At text 150% on a phone the screens use the scrolling fallback; no whole grid cell is visible above the pinned rail without scrolling.
+- The report no longer shows which modules were offline in which tick: each tick has a count, and the names are listed once. In Spanish the per-tick count does not say that it counts modules.
+- At 360x640, text 130%, an offline "Invernadero" cell can break the word without a hyphen.
+- No fit fixture carries a previous report into the plan, so the resource changes shown beside the bars from shift 2 on have no committed fit proof. A review probe found they fit.
+- One fallback test in `station-layout.spec.ts` still has a debug log and rows that cannot fail.
+- A blocked **End shift** is marked disabled for assistive technology but has no dimmed style. The guard against a double activation of an order uses the wall clock (presentation only).
+- No button abandons a campaign in progress. The daily scenario, share codes, result sharing and unlocks are not offered (S4).
+- A reload during a report lands on the next plan; that report is not shown again.
+- The workshop module and the engineer, botanist and pilot roles have no rule of their own yet.
+
+## Owner checklist
+
+See "Real-phone checks for the web station" in [owner-steps](../../owner-steps.md#real-phone-checks-for-the-web-station).
