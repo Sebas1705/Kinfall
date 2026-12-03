@@ -73,9 +73,17 @@ describe('shift screen', () => {
     controller.endPlan();
     vi.advanceTimersByTime(ANNOUNCE_MS);
     const said = shift.querySelector('[role="status"]')!.textContent!;
-    const shown = [...shift.querySelectorAll('.shift-summary p')].map((p) => p.textContent!.replace(/[.\s]+$/, ''));
+    const shown = [...shift.querySelectorAll('.shift-summary-slot .shift-summary p')].map((p) => p.textContent!.replace(/[.\s]+$/, ''));
     expect(said).toBe(`${shown.join('. ')}.`);
     expect(said).not.toMatch(/\.\.|\s\s/);
+  });
+
+  it('keeps a second copy of the summary in the rail for the landscape console, identical to the primary one', () => {
+    const { controller, shift } = setup(true);
+    controller.endPlan();
+    const main = shift.querySelector('.screen-primary .shift-summary-slot .shift-summary')!;
+    const aside = shift.querySelector('.screen-rail .shift-aside .shift-summary')!;
+    expect(aside.textContent).toBe(main.textContent);
   });
 
   it('leaving the report cancels the tick and announcement timers', () => {

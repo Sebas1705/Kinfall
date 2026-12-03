@@ -3,8 +3,8 @@
 //    modulepreload links) must stay at or under BUDGET bytes.
 // 2. Scene art: the lazy chunk of the run screens' art (screenArt-*.js) plus every chunk it
 //    imports that is not already part of the initial load must stay at or under ART_BUDGET.
-// 3. Station: the lazy station chunk (stationPage-*.js and what it imports beyond the initial load) is
-//    reported gzipped for information until Task 6 measures it and sets STATION_BUDGET.
+// 3. Station: the lazy station chunk (stationPage-*.js and what it imports beyond the initial load) must
+//    stay at or under STATION_BUDGET.
 // The battle chunk (PixiJS + the battle scene) is reported for information.
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -26,8 +26,9 @@ const BUDGET = 38_400;
 // run; the line says so when the allowance is exceeded.
 const BASE_0_4_0 = 37_768;
 const MAX_GROWTH = 150;
-// Measured after Task 6; until then the station chunk is only reported.
-const STATION_BUDGET = 0;
+// Measured at 20_739 B gzipped (engine, content, strings es+en, screens and their CSS), rounded up with a
+// short headroom.
+const STATION_BUDGET = 21_000;
 const ART_BUDGET = 60_000;
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const indexPath = join(dist, 'index.html');

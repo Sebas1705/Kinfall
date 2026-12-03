@@ -209,41 +209,45 @@ describe('per-screen budgets', () => {
 
   // screen x window x scale -> mode, spelled out so a budget regression shows up here.
   const TABLE: [string, number, number, number, Record<ScreenId, LayoutMode>][] = [
-    ['640x360 @1.0', 640, 360, 1, all(C)],
-    ['640x360 @1.3', 640, 360, 1.3, all(C)],
+    ['640x360 @1.0', 640, 360, 1, { ...all(C), station: F }],
+    ['640x360 @1.3', 640, 360, 1.3, { ...all(C), station: F, shift: F }],
     ['640x360 @2.0', 640, 360, 2, all(F)],
-    ['914x411 @1.0', 914, 411, 1, all(C)],
-    ['914x411 @1.3', 914, 411, 1.3, all(C)],
+    ['914x411 @1.0', 914, 411, 1, { ...all(C), station: F }],
+    ['914x411 @1.3', 914, 411, 1.3, { ...all(C), station: F, shift: F }],
     ['914x411 @2.0', 914, 411, 2, all(F)],
     ['560x300 @1.0 (under 320 high)', 560, 300, 1, all(F)],
-    ['320x640 @1.0', 320, 640, 1, all(C)],
-    ['320x640 @1.3', 320, 640, 1.3, all(C)],
-    ['360x640 @1.0', 360, 640, 1, all(C)],
-    ['360x640 @1.3', 360, 640, 1.3, all(C)],
+    ['320x640 @1.0', 320, 640, 1, { ...all(C), station: F, shift: F }],
+    ['320x640 @1.3', 320, 640, 1.3, { ...all(C), station: F, shift: F }],
+    ['360x640 @1.0', 360, 640, 1, { ...all(C), station: F, shift: F }],
+    ['360x640 @1.3', 360, 640, 1.3, { ...all(C), station: F, shift: F }],
     ['360x640 @1.5', 360, 640, 1.5, { title: F, map: F, battle: F, event: F, end: C, hub: F, station: F, shift: F }],
     ['360x640 @2.0', 360, 640, 2, all(F)],
     ['600x800 @1.0', 600, 800, 1, all(C)],
-    ['600x800 @1.3', 600, 800, 1.3, all(C)],
+    ['600x800 @1.3', 600, 800, 1.3, { ...all(C), station: F, shift: F }],
     ['600x800 @2.0', 600, 800, 2, { title: F, map: F, battle: F, event: F, end: C, hub: F, station: F, shift: F }],
-    ['411x914 @1.5', 411, 914, 1.5, all(C)],
+    ['411x914 @1.5', 411, 914, 1.5, { ...all(C), station: F, shift: F }],
     ['411x914 @2.0', 411, 914, 2, { title: F, map: F, battle: F, event: F, end: C, hub: F, station: F, shift: F }],
     ['640x360 @1.5', 640, 360, 1.5, { title: F, map: F, battle: F, event: F, end: C, hub: C, station: F, shift: F }],
-    ['914x411 @1.5', 914, 411, 1.5, { title: C, map: F, battle: C, event: C, end: C, hub: C, station: F, shift: C }],
+    ['914x411 @1.5', 914, 411, 1.5, { title: C, map: F, battle: C, event: C, end: C, hub: C, station: F, shift: F }],
     ['800x1280 @1.0', 800, 1280, 1, all(C)],
-    ['800x1280 @2.0', 800, 1280, 2, all(C)],
+    ['800x1280 @2.0', 800, 1280, 2, { ...all(C), station: F, shift: F }],
     ['1280x800 @1.0', 1280, 800, 1, all(C)],
     ['1280x800 @1.3', 1280, 800, 1.3, all(C)],
-    ['1280x800 @2.0', 1280, 800, 2, all(C)],
-    ['1366x768 @2.0', 1366, 768, 2, all(C)],
+    ['1280x800 @2.0', 1280, 800, 2, { ...all(C), station: F }],
+    ['1366x768 @2.0', 1366, 768, 2, { ...all(C), station: F }],
     ['1920x1080 @2.0', 1920, 1080, 2, all(C)],
   ];
   it.each(TABLE)('%s', (_n, w, h, scale, expected) => {
     expect(modes(w, h, scale)).toEqual(expected);
   });
 
-  it('the global target holds: 640x360 and 360x640 at 1.0 and 1.3 are consoles for every screen', () => {
+  // The station and the shift report are the two exceptions to the global target: their measured budgets (see the
+  // comment on MIN_BUDGET) are set by the 150% text rows, so those phone windows fall back for them.
+  const global = (m: LayoutMode) => ({ ...all(m), station: undefined, shift: undefined });
+  const withoutStation = (modesOf: Record<string, unknown>) => ({ ...modesOf, station: undefined, shift: undefined });
+  it('the global target holds: 640x360 and 360x640 at 1.0 and 1.3 are consoles for every screen except the station and the shift report', () => {
     for (const [w, h] of [[640, 360], [360, 640]] as const) {
-      for (const scale of [1, 1.3]) expect(modes(w, h, scale), `${w}x${h} @${scale}`).toEqual(all(C));
+      for (const scale of [1, 1.3]) expect(withoutStation(modes(w, h, scale)), `${w}x${h} @${scale}`).toEqual(global(C));
     }
   });
 
@@ -251,20 +255,20 @@ describe('per-screen budgets', () => {
     const saved = structuredClone(MIN_BUDGET);
     try {
       MIN_BUDGET.map.landscape = 361;
-      expect(modes(640, 360, 1)).toEqual({ ...all(C), map: F });
-      expect(modes(360, 640, 1)).toEqual(all(C)); // portrait untouched
+      expect(withoutStation(modes(640, 360, 1))).toEqual({ ...global(C), map: F });
+      expect(withoutStation(modes(360, 640, 1))).toEqual(global(C)); // portrait untouched
       MIN_BUDGET.map.landscape = saved.map.landscape;
       MIN_BUDGET.event.portrait = 10_000;
-      expect(modes(800, 1280, 1)).toEqual({ ...all(C), event: F });
-      expect(modes(1280, 800, 1)).toEqual(all(C)); // landscape untouched
+      expect(withoutStation(modes(800, 1280, 1))).toEqual({ ...global(C), event: F });
+      expect(withoutStation(modes(1280, 800, 1))).toEqual(global(C)); // landscape untouched
     } finally {
       Object.assign(MIN_BUDGET, saved);
     }
-    expect(modes(640, 360, 1)).toEqual(all(C));
+    expect(withoutStation(modes(640, 360, 1))).toEqual(global(C));
   });
 
-  it('landscape budgets leave 640x360 at text 1.3 a console and at text 2 a fallback', () => {
-    for (const s of SCREENS) {
+  it('landscape budgets leave 640x360 at text 1.3 a console and at text 2 a fallback (except the station and the shift report)', () => {
+    for (const s of SCREENS.filter((x) => x !== 'station' && x !== 'shift')) {
       expect(MIN_BUDGET[s].landscape, s).toBeLessThanOrEqual(360 / 1.3);
       expect(MIN_BUDGET[s].landscape, s).toBeGreaterThan(360 / 2);
     }
@@ -313,11 +317,23 @@ describe('the station screens', () => {
     }
   });
 
-  it.each(['station', 'shift'] as const)('%s is a console at 640x360 text 1.0', (id) => {
-    expect(modeOf(id, 640, 360, 1)).toBe('console');
+  // The measured budgets (landscape / portrait): station 420 / 750, shift 335 / 650 text-sized px.
+  it.each([
+    ['station', 640, 420, 1, 'console'],
+    ['station', 640, 419, 1, 'fallback'],
+    ['station', 914, 546, 1.3, 'console'],
+    ['station', 914, 545, 1.3, 'fallback'],
+    ['station', 360, 750, 1, 'console'],
+    ['station', 360, 749, 1, 'fallback'],
+    ['shift', 640, 335, 1, 'console'],
+    ['shift', 640, 334, 1, 'fallback'],
+    ['shift', 360, 650, 1, 'console'],
+    ['shift', 360, 649, 1, 'fallback'],
+  ] as const)('%s at %ix%i text %f is a %s', (id, w, h, scale, mode) => {
+    expect(modeOf(id, w, h, scale)).toBe(mode);
   });
 
-  it.each(['station', 'shift'] as const)('%s falls back above its budget (640x360 at 2.0, 360x640 at 1.5)', (id) => {
+  it.each(['station', 'shift'] as const)('%s falls back at 640x360 text 2.0 and 360x640 text 1.5', (id) => {
     expect(modeOf(id, 640, 360, 2)).toBe('fallback');
     expect(modeOf(id, 360, 640, 1.5)).toBe('fallback');
   });

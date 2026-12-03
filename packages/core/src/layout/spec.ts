@@ -73,6 +73,22 @@ export const MIN_HEIGHT_PX = 320;
  * 411x470 at 100%), 475 is the smallest value, rounded up to 5, for which every console row fits in English and
  * Spanish. The web hub still fits within it (a 360x640 phone at 130% is 492 text-sized px).
  *
+ * The station and shift screens were measured the same way (apps/web/tests/e2e/station-layout.spec.ts runs the
+ * proof; this is the measurement it was set from). "Fits" means the page does not scroll, nothing in the primary
+ * region scrolls (the whole plan or report shows), the rail's fixed controls (orders left, forecast, End shift or
+ * Continue) are inside the window and no box or button clips its text; the rail's lists of orders scroll by
+ * design. Measured by bisecting the window height, with the budget and the 320 px minimum lifted, for a plan with
+ * and without an incoming-event forecast, in English and Spanish, at text 1.0, 1.3 and 1.5, landscape 640 and
+ * 914 wide, portrait 360 and 320 wide. The largest minimum-fitting-height / text scale was, for the station,
+ * 419.3 in landscape (Spanish, 640 wide, 150%; English 400.0) and 746.0 in portrait (Spanish, 320 wide, 150%,
+ * with a forecast) and, for the shift report, 334.7 in landscape (Spanish, 640 wide, 150%) and 648.7 in
+ * portrait (Spanish, 320 wide, 150%), which round up to 420, 750, 335 and 650. The numbers grow faster than the
+ * text because a larger text wraps more in a window that does not grow wider. The budget is one ratio for every
+ * scale, so it is set by the 150% rows: a 640x360 phone is a console for the shift report at 100% and falls back
+ * for the station (which needs 341 to 355 px at 100% but 629 at 150%), and a 360x640 phone falls back for both
+ * in portrait (the station needs 593 to 629 px at 100%). Its fallback keeps the pinned rail compact, so the plan
+ * still reads above it.
+ *
  * The title and event portrait budgets (460), the title landscape budget (245) and the end portrait
  * budget (330) were raised after the mobile fit proofs (apps/mobile/__tests__/screens/runMetrics.test.ts,
  * run over every console row of the contract up to 200% text) showed the Android screens overflow
@@ -90,9 +106,9 @@ export const MIN_BUDGET: Record<ScreenId, ScreenBudget> = {
   event: { landscape: 250, portrait: 460 },
   end: { landscape: 210, portrait: 330 },
   hub: { landscape: 235, portrait: 475 },
-  // Station and shift: provisional until Task 6 measures them on the web screens (as the hub's were).
-  station: { landscape: 275, portrait: 480 },
-  shift: { landscape: 250, portrait: 460 },
+  // Station and shift: measured on the web screens (see the comment above).
+  station: { landscape: 420, portrait: 750 },
+  shift: { landscape: 335, portrait: 650 },
 };
 
 // Band heights (px at text scale 1). The HUD was measured on the web shell: 52 px, which is the

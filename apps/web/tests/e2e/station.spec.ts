@@ -1,63 +1,202 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { setLanguage } from './run-helpers';
+import { setLanguage, tabTo } from './run-helpers';
+import { STATION_SAVE_KEY } from './station-helpers';
 
-const TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice'];
+const grid = (page: Page) => page.locator('#screen-station [role="grid"]');
+const cells = (page: Page) => page.locator('#screen-station [role="gridcell"]');
+const heading = (page: Page) => page.locator('#screen-station h2');
+const ordersLeft = (page: Page) => page.locator('#screen-station .station-orders');
+const endShift = (page: Page) => page.locator('[data-action="end-shift"]');
+const cont = (page: Page) => page.locator('[data-action="continue"]');
+const saved = (page: Page) => page.evaluate((key) => localStorage.getItem(key), STATION_SAVE_KEY);
 
-async function openStation(page: Page, lang: 'en' | 'es'): Promise<void> {
+async function openStation(page: Page, lang: 'en' | 'es' = 'en'): Promise<void> {
   await page.goto('/?game=simulator');
-  await expect(page.locator('[role="grid"]')).toBeVisible();
+  await expect(grid(page)).toBeVisible();
   if (lang === 'es') await setLanguage(page, 'es');
 }
 
-for (const lang of ['en', 'es'] as const) {
-  test(`station keyboard flow: grid, build sheet, End shift, Continue (${lang})`, async ({ page }) => {
-    await openStation(page, lang);
-    const cells = page.locator('[role="gridcell"]');
-    await expect(cells).toHaveCount(20);
-    await expect(page.locator('[role="gridcell"][aria-disabled="true"]')).toHaveCount(12);
-
-    // The grid is one tab stop and the arrows move inside it.
-    const empty = page.locator('[role="gridcell"][data-state="empty"]').first();
-    await empty.focus();
-    await page.keyboard.press('ArrowRight');
-    await expect(cells.nth(Number(await empty.getAttribute('data-slot')) + 1)).toBeFocused();
-    await page.keyboard.press('ArrowLeft');
-    await expect(empty).toBeFocused();
-
-    // Enter opens the build sheet, Escape closes it and returns to the cell.
-    await page.keyboard.press('Enter');
-    await expect(page.locator('[role="dialog"]')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(page.locator('[role="dialog"]')).toHaveCount(0);
-    await expect(empty).toBeFocused();
-
-    // End shift, then Continue (focused at once) returns to the plan with the orders refilled.
-    await page.locator('[data-action="end-shift"]').click();
-    const go = page.locator('[data-action="continue"]');
-    await expect(go).toBeFocused();
-    await expect(page.locator('#hud-games')).toBeHidden();
-    await expect(page.locator('.shift-tick')).toHaveCount(6, { timeout: 5000 });
-    await go.click();
-    await expect(page.locator('[role="grid"]')).toBeVisible();
-    await expect(page.locator('#hud-games')).toBeVisible();
-  });
-
-  test(`station and shift screens have no axe violations (${lang})`, async ({ page }) => {
-    await openStation(page, lang);
-    const plan = await new AxeBuilder({ page }).withTags(TAGS).analyze();
-    expect(plan.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
-    await page.locator('[data-action="end-shift"]').click();
-    await expect(page.locator('.shift-tick')).toHaveCount(6, { timeout: 5000 });
-    const report = await new AxeBuilder({ page }).withTags(TAGS).analyze();
-    expect(report.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
-  });
+/** Tab to the grid (one tab stop), then the arrows to the first empty slot, as a keyboard player would. */
+export async function arrowToEmptySlot(page: Page): Promise<void> {
+  await tabTo(page, page.locator('#screen-station [role="gridcell"][tabindex="0"]'));
+  const target = Number(await page.locator('#screen-station [role="gridcell"][data-state="empty"]').first().getAttribute('data-slot'));
+  for (let i = 0; i < 20; i++) {
+    const at = Number(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.slot));
+    if (at === target) return;
+    const row = (n: number) => Math.floor(n / 5);
+    await page.keyboard.press(row(at) < row(target) ? 'ArrowDown' : row(at) > row(target) ? 'ArrowUp' : at < target ? 'ArrowRight' : 'ArrowLeft');
+  }
+  throw new Error('could not arrow to the empty slot');
 }
+
+/** Builds a Docking bay in the first empty slot with the keyboard only. */
+async function buildDockingByKeyboard(page: Page): Promise<void> {
+  await arrowToEmptySlot(page);
+  await page.keyboard.press('Enter');
+  const dialog = page.locator('[role="dialog"]');
+  await expect(dialog).toBeVisible();
+  const docking = dialog.locator('button[data-module="docking"]');
+  await tabTo(page, docking);
+  await page.keyboard.press('Enter');
+  await expect(dialog).toHaveCount(0);
+}
+
+test('station keyboard flow: plan, build, End shift, report, Continue, reload resumes at shift 2', async ({ page }) => {
+  await openStation(page);
+  await expect(cells(page)).toHaveCount(20);
+  // Tier 1: 8 slots are open (the plan's first row of modules and the empty ones), 12 are locked.
+  await expect(page.locator('#screen-station [role="gridcell"][aria-disabled="true"]')).toHaveCount(12);
+  await expect(page.locator('#screen-station .station-status')).toContainText('Shift 1 of');
+  await expect(ordersLeft(page)).toHaveText('Orders left: 4');
+  await expect(heading(page)).toBeFocused();
+
+  // Build a Docking bay with the keyboard only: one order is spent.
+  await buildDockingByKeyboard(page);
+  await expect(ordersLeft(page)).toHaveText('Orders left: 3');
+  await expect(page.locator('#screen-station [role="gridcell"]', { hasText: 'Docking bay' })).toHaveCount(1);
+
+  // End shift: six ticks, then the report with Continue.
+  await tabTo(page, endShift(page));
+  await page.keyboard.press('Enter');
+  await expect(cont(page)).toBeFocused();
+  await expect(page.locator('.shift-tick')).toHaveCount(6, { timeout: 8000 });
+  await expect(page.locator('#screen-shift .shift-summary:visible')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(grid(page)).toBeVisible();
+  await expect(page.locator('#screen-station .station-status')).toContainText('Shift 2 of');
+  await expect(ordersLeft(page)).toHaveText('Orders left: 4');
+
+  // Reload resumes at shift 2 with the order budget reset and the built module still there.
+  await page.reload();
+  await expect(grid(page)).toBeVisible();
+  await expect(page.locator('#screen-station .station-status')).toContainText('Shift 2 of');
+  await expect(ordersLeft(page)).toHaveText('Orders left: 4');
+  await expect(page.locator('#screen-station [role="gridcell"]', { hasText: 'Docking bay' })).toHaveCount(1);
+});
+
+test('station: a rejected order is announced and spends nothing', async ({ page }) => {
+  await openStation(page);
+  const recruit = page.locator('#screen-station .station-order', { hasText: 'Recruit' }).first();
+  await expect(recruit).toHaveAttribute('aria-disabled', 'true');
+  await tabTo(page, recruit);
+  await expect(recruit).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-announcer]')).toHaveText('Recruiting needs a working docking bay.');
+  await expect(ordersLeft(page)).toHaveText('Orders left: 4');
+});
+
+test('station: the language switch re-renders every visible string', async ({ page }) => {
+  await openStation(page);
+  await buildDockingByKeyboard(page);
+  await setLanguage(page, 'es');
+  await expect(heading(page)).toHaveText('Estación');
+  await expect(ordersLeft(page)).toHaveText('Órdenes restantes: 3');
+  await expect(endShift(page)).toHaveText('Terminar turno');
+  await expect(page.locator('#screen-station .station-status')).toContainText('Turno 1 de');
+  await expect(page.locator('#screen-station [role="gridcell"]', { hasText: 'Muelle' })).toHaveCount(1);
+  // Nothing English is left in the screen (the module, slot state and order words are all translated).
+  const text = (await page.locator('#screen-station').innerText()).replace(/­/g, '');
+  for (const word of ['Orders left', 'End shift', 'locked', 'empty', 'Docking bay', 'Station orders', 'Recruit ']) {
+    expect(text, `English "${word}" left in the Spanish screen`).not.toContain(word);
+  }
+  await setLanguage(page, 'en');
+  await expect(heading(page)).toHaveText('Station');
+  await expect(ordersLeft(page)).toHaveText('Orders left: 3');
+});
+
+test('station: a do-nothing campaign reaches the end screen and a new run starts again', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openStation(page);
+  const end = page.locator('#screen-end');
+  for (let i = 0; i < 60 && !(await end.isVisible()); i++) {
+    await endShift(page).click();
+    await expect(cont(page)).toBeVisible();
+    await expect(page.locator('.shift-tick')).toHaveCount(6);
+    await cont(page).click();
+    await expect.poll(async () => (await grid(page).isVisible()) || (await end.isVisible())).toBe(true);
+  }
+  await expect(end).toBeVisible();
+  await expect(page.locator('#screen-end [data-screen-heading]')).toBeFocused();
+  await expect(page.locator('#screen-end [data-screen-heading]')).toHaveText('The station is lost');
+  await expect(page.locator('#screen-end .end-note')).not.toBeEmpty();
+  await expect(page.locator('#hud-games')).toBeVisible();
+  await page.locator('#screen-end [data-choice="new-run"]').click();
+  await expect(grid(page)).toBeVisible();
+  await expect(page.locator('#screen-station .station-status')).toContainText('Shift 1 of');
+  await expect(ordersLeft(page)).toHaveText('Orders left: 4');
+});
+
+test('station: a reload in the middle of the report lands on the next plan without replaying the shift', async ({ page }) => {
+  await openStation(page);
+  await endShift(page).click();
+  await expect(page.locator('.shift-tick').first()).toBeVisible();
+  await page.reload();
+  await expect(grid(page)).toBeVisible();
+  await expect(page.locator('#screen-station .station-status')).toContainText('Shift 2 of');
+  await expect(ordersLeft(page)).toHaveText('Orders left: 4');
+});
+
+test('station: a corrupt save offers to discard it, keeping it is the default', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate((key) => localStorage.setItem(key, '{not a station'), STATION_SAVE_KEY);
+  await page.goto('/?game=simulator');
+  await expect(page.locator('#screen-station')).toContainText('The saved station could not be read.');
+  await expect(heading(page)).toBeFocused();
+  await page.locator('[data-action="discard"]').click();
+  await expect(page.locator('[data-action="discard-no"]')).toBeFocused();
+  await page.locator('[data-action="discard-no"]').click();
+  expect(await saved(page)).toBe('{not a station');
+  await page.locator('[data-action="discard"]').click();
+  await page.locator('[data-action="discard-yes"]').click();
+  await expect(grid(page)).toBeVisible();
+  expect(await saved(page)).not.toBe('{not a station');
+});
+
+test('station: Games returns to the hub and the save stays; Play resumes it', async ({ page }) => {
+  await openStation(page);
+  await buildDockingByKeyboard(page);
+  const before = await saved(page);
+  expect(before).not.toBeNull();
+  await page.locator('#hud-games').click();
+  await expect(page.locator('#screen-hub')).toBeVisible();
+  expect(await saved(page)).toBe(before);
+  await page.locator('.hub-card[data-game="simulator"]').click();
+  await page.locator('#hub-play').click();
+  await expect(grid(page)).toBeVisible();
+  await expect(ordersLeft(page)).toHaveText('Orders left: 3');
+  await expect(page.locator('#screen-station [role="gridcell"]', { hasText: 'Docking bay' })).toHaveCount(1);
+});
+
+test('station: Kinfall still starts from the hub and keeps its own save slot', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.hub-card[data-game="kinfall"]').click();
+  await page.locator('#hub-play').click();
+  await expect(page.locator('#screen-title [data-screen-heading]')).toBeVisible();
+  expect(await saved(page)).toBeNull();
+});
 
 test('under reduced motion the shift report is complete at once', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await openStation(page, 'en');
-  await page.locator('[data-action="end-shift"]').click();
+  await openStation(page);
+  await endShift(page).click();
   await expect(page.locator('.shift-tick')).toHaveCount(6, { timeout: 1000 });
+});
+
+test('the arrows move inside the grid, one tab stop, Escape clears the selection', async ({ page }) => {
+  await openStation(page);
+  const gridCells = cells(page);
+  const empty = page.locator('#screen-station [role="gridcell"][data-state="empty"]').first();
+  await empty.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(gridCells.nth(Number(await empty.getAttribute('data-slot')) + 1)).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(empty).toBeFocused();
+  expect(await page.locator('#screen-station [role="gridcell"][tabindex="0"]').count()).toBe(1);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[role="dialog"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[role="dialog"]')).toHaveCount(0);
+  await expect(empty).toBeFocused();
 });

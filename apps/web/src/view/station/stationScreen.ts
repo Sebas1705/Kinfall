@@ -297,6 +297,8 @@ export function renderStation(host: HTMLElement, model: StationModel, h: Station
     'div',
     { class: 'screen-rail' },
     el('p', { class: 'station-orders' }, t('station.orders', { n: model.orders })),
+    // Landscape console: the primary region has no room for it (CSS swaps this copy in for the primary one).
+    model.forecast ? el('p', { class: 'station-forecast station-forecast--rail' }, model.forecast.text) : null,
     endShift,
     model.canEndPlan ? null : el('p', { class: 'station-reason', id: endReasonId }, t('station.order.endPlanBlocked')),
     responseGroup,

@@ -165,6 +165,18 @@ describe('station rail', () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
+  it('copies the forecast into the rail (for the landscape console) next to the primary and sheet ones', () => {
+    const { station } = mount();
+    const base = buildStationModel(createStation('forecast', 'campaign', STATION_CONTENT), STATION_CONTENT);
+    const model = { ...base, forecast: { ...base.forecast!, text: 'Incoming: fault, severity 1' } };
+    renderStation(station, model, { select() {}, act() {}, endPlan() {}, selected: () => null, actions: () => [] });
+    for (const q of ['.screen-primary > .station-forecast', '.screen-rail > .station-forecast--rail']) {
+      expect(station.querySelector(q)!.textContent).toBe('Incoming: fault, severity 1');
+    }
+    renderStation(station, { ...base, forecast: null }, { select() {}, act() {}, endPlan() {}, selected: () => null, actions: () => [] });
+    expect(station.querySelector('.station-forecast')).toBeNull();
+  });
+
   it('shows the orders left and the resource bars with text values', () => {
     const { controller, station } = mount();
     controller.start();

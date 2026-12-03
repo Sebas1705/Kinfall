@@ -51,6 +51,9 @@ export function renderShift(host: HTMLElement, model: ShiftModel, h: ShiftHandle
 
   const list = el('ol', { class: 'shift-ticks', 'aria-label': t('station.report.title', { n: model.shift }) });
   const summaryBox = el('div', { class: 'shift-summary-slot' });
+  // Landscape console: the summary is shown in the rail under Continue (CSS swaps the copies), so the six ticks have the
+  // whole primary region. Only one copy is ever displayed, so it is read once.
+  const asideBox = el('div', { class: 'shift-aside' });
   const status = el('p', { class: 'sr-only', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' });
   const parts = summaryParts(model);
 
@@ -76,7 +79,7 @@ export function renderShift(host: HTMLElement, model: ShiftModel, h: ShiftHandle
     while (shown < model.ticks.length) addTick(shown++);
     finished = true;
     list.removeAttribute('aria-busy');
-    summaryBox.replaceChildren(
+    const summary = (): HTMLElement =>
       el(
         'div',
         { class: 'shift-summary' },
@@ -84,10 +87,11 @@ export function renderShift(host: HTMLElement, model: ShiftModel, h: ShiftHandle
         el('p', {}, parts[1]),
         el('p', {}, parts[2]),
         parts[3] ? el('p', { class: 'station-forecast' }, parts[3]) : null,
-      ),
-    );
+      );
+    summaryBox.replaceChildren(summary());
+    asideBox.replaceChildren(summary());
     // The summary can sit below the fold of a short screen: bring it into view (nearest: no jump when it already is).
-    summaryBox.scrollIntoView?.({ block: 'nearest' });
+    (asideBox.getClientRects().length > 0 ? asideBox : summaryBox).scrollIntoView?.({ block: 'nearest' });
     // One announcement of the whole summary, after the animation. The text goes in once the region is in the
     // page (a region that already holds text when it is inserted is not announced), and the parts are joined
     // with full stops so a screen reader pauses between them.
@@ -124,7 +128,7 @@ export function renderShift(host: HTMLElement, model: ShiftModel, h: ShiftHandle
       summaryBox,
       status,
     ),
-    el('div', { class: 'screen-rail' }, go),
+    el('div', { class: 'screen-rail' }, go, asideBox),
   );
 
   if (opts.instant || reducedMotion(host.ownerDocument) || model.ticks.length === 0) {
