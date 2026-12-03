@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { registerStrings, setLang } from '@kinfall/core/platform/i18n';
+import { setLang } from '@kinfall/core/platform/i18n';
+import { registerStrings } from '@kinfall/core/platform/registerStrings';
 import { stationEn, stationEs } from '@kinfall/core/platform/strings.station';
 import { createRouter, isolateScreen } from '../../src/view/router';
 

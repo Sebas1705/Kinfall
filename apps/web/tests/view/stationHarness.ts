@@ -2,7 +2,7 @@
 // controller wired to the real screens (the page does the same, minus the router).
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { registerStrings } from '@kinfall/core/platform/i18n';
+import { registerStrings } from '@kinfall/core/platform/registerStrings';
 import type { StorageLike } from '@kinfall/core/platform/runStorage';
 import { createStationController } from '@kinfall/core/models/stationController';
 import type { StationController, StationUi } from '@kinfall/core/models/stationController';

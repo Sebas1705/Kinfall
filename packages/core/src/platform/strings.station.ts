@@ -1,5 +1,5 @@
 // Station simulator strings. Loaded lazily with the station chunk and added to the shared tables
-// through registerStrings (i18n.ts); never imported by strings.ts, so the initial bundle carries
+// through registerStrings (registerStrings.ts); never imported by strings.ts, so the initial bundle carries
 // none of this text. Dynamic keys follow the station content ids:
 //   station.module.<id>.name / .desc, station.role.<id>, station.event.<id>.name,
 //   station.event.<id>.<responseId>, station.reject.<slug>.

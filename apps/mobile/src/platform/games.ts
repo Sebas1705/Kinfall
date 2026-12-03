@@ -6,7 +6,7 @@
 // TEMPORARY: REMOVE IN THE ANDROID STATION PHASE (S3). Delete this file and its test, and import
 // GAMES, findGame and initialFocus from '@kinfall/core/games/registry' again.
 import { GAMES as CORE_GAMES, type GameDef, type GameId } from '@kinfall/core/games/registry';
-import { registerStrings } from '@kinfall/core/platform/i18n';
+import { registerStrings } from '@kinfall/core/platform/registerStrings';
 import type { StringKey } from '@kinfall/core/platform/strings';
 
 const NAME_KEY = 'mobile.simulatorSoon.name';

@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildShiftModel, buildStationEndModel, buildStationModel, globalActions, slotActions } from '../../src/models/station';
-import { registerStrings, setLang, t } from '../../src/platform/i18n';
+import { setLang, t } from '../../src/platform/i18n';
+import { registerStrings } from '../../src/platform/registerStrings';
 import { stationEn, stationEs } from '../../src/platform/strings.station';
 import { simulateStation, replayStation } from '../../src/station/bot';
 import type { StationAction } from '../../src/station/bot';

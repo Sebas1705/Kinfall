@@ -3,7 +3,8 @@ import type { ShiftModel, SlotAction, StationEndModel, StationModel } from '../.
 import { globalActions, slotActions } from '../../src/models/station';
 import { createStationController } from '../../src/models/stationController';
 import type { StationUi } from '../../src/models/stationController';
-import { registerStrings, setLang } from '../../src/platform/i18n';
+import { setLang } from '../../src/platform/i18n';
+import { registerStrings } from '../../src/platform/registerStrings';
 import type { StorageLike } from '../../src/platform/runStorage';
 import { createStationStorage, STATION_STORAGE_KEY } from '../../src/platform/stationStorage';
 import { stationEn, stationEs } from '../../src/platform/strings.station';

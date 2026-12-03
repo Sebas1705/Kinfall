@@ -102,21 +102,6 @@ export function t(key: StringKey | StationStringKey, params?: Record<string, str
   return active.t(key, params);
 }
 
-/**
- * Adds lazily loaded strings (the station chunk) to the shared tables. Idempotent: registering the
- * same keys with the same text again is a no-op. A key that already exists with different text throws.
- */
-export function registerStrings(en: Record<string, string>, es: Record<string, string>): void {
-  for (const [table, add] of [[STRINGS.en, en], [STRINGS.es, es]] as const) {
-    const current = table as Record<string, string>;
-    for (const [key, value] of Object.entries(add)) {
-      if (key in current && current[key] !== value) throw new Error(`registerStrings: key already defined with another text: ${key}`);
-    }
-  }
-  Object.assign(STRINGS.en, en);
-  Object.assign(STRINGS.es, es);
-}
-
 export function moveName(move: MoveDef): string {
   return move.names[active.getLang()];
 }

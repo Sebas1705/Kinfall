@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { STATION_CONTENT } from '../../src/station/content';
 import { CREW_ROLES } from '../../src/station/orders';
-import { configureI18n, registerStrings, t } from '../../src/platform/i18n';
+import { configureI18n, t } from '../../src/platform/i18n';
+import * as i18n from '../../src/platform/i18n';
+import { registerStrings } from '../../src/platform/registerStrings';
 import { STRINGS } from '../../src/platform/strings';
 import { STATION_REJECT_KEYS, stationEn, stationEs } from '../../src/platform/strings.station';
 import type { StationStringKey } from '../../src/platform/strings.station';
@@ -61,6 +63,10 @@ describe('station strings', () => {
 });
 
 describe('registerStrings', () => {
+  it('lives outside i18n.ts, so its body stays out of the initial bundle', () => {
+    expect(Object.keys(i18n)).not.toContain('registerStrings');
+  });
+
   beforeEach(() => {
     configureI18n({});
   });
@@ -98,7 +104,7 @@ describe('registerStrings', () => {
 
 describe('initial bundle isolation', () => {
   it('is not imported by strings.ts or i18n.ts at runtime', () => {
-    for (const f of ['strings.ts', 'i18n.ts']) {
+    for (const f of ['strings.ts', 'i18n.ts', 'registerStrings.ts']) {
       const src = readFileSync(new URL(`../../src/platform/${f}`, import.meta.url), 'utf8');
       const imports = src.split('\n').filter((l) => /strings\.station/.test(l));
       for (const l of imports) expect(l, f).toMatch(/^import type /);
