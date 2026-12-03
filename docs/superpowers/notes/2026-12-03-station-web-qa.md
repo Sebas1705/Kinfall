@@ -1,6 +1,6 @@
 # Station web screens (S2): QA note
 
-Date: 2026-12-03. Branch `feat/station-web`, stacked on `feat/station-design` (S1). Code state: commit `9939e0e`; the commit that adds this note changes documentation only. This note says what was run, what was not, what is known to be limited, and what the owner still has to check. Nothing was pushed, merged, tagged or released, and no version was bumped.
+Date: 2026-12-03. Branch `feat/station-web`, stacked on `feat/station-design` (S1). The first run below was on commit `9939e0e`; the final review fix wave on top of `854c4e0` has its own run further down. This note says what was run, what was not, what is known to be limited, and what the owner still has to check. Nothing was pushed, merged, tagged or released, and no version was bumped.
 
 The second hub card is now playable on the web: station plan, build sheet, shift report and end screen, saved under `kinfall.station.v1`, in Spanish and English, in a lazy chunk. How it works: [docs/station.md](../../station.md). "Station" / "Estación" is a provisional name.
 
@@ -52,22 +52,49 @@ The campaign is not winnable by the steady bot; phase S4 retunes it. Do not read
 | random | 0.0%, 6.6 | 11.2%, 5.2 |
 | steady | 0.0%, 30.0 | 100.0%, 12.0 |
 
+## Final review fix wave
+
+After the final whole-branch review (range ending at `854c4e0`), these were fixed:
+
+- The `ignore` response is no longer offered as a paid order; the response group states what happens if nothing is done. The S1 rules are unchanged.
+- The response group is headed by the pending event's name and severity.
+- Accepted orders are announced with the orders left.
+- A crew module with nobody assigned says it is not producing (slot name and details); the details sheet has a legend for the marks; the first plan of a campaign hints at assigning crew.
+- The greenhouse and workshop descriptions claim only what the rules do.
+- **Abandon campaign**, with a confirmation whose default is to keep playing.
+- Portrait phones and tall portrait windows: the rail takes the height the plan leaves; the selected slot's orders come first.
+- Escape from the rail returns the focus to the selected slot; an order whose button disappears leaves the focus on the grid's tab stop.
+- **Play** shows a progress cursor and dims while the chunk loads.
+- `registerStrings` moved out of `i18n.ts`; budgets lowered or reset (see below).
+- The order guard uses `performance.now()`; the debug log, the assertions that could not fail and an unused string were removed.
+
+### Final run (after the fix wave, same machine)
+
+| Check | Command | Result |
+|---|---|---|
+| Core and web unit tests | `npx vitest run` | 82 files, 1459 tests passed |
+| Typecheck, all workspaces | `npm run typecheck` | clean |
+| Build and size budgets | `npm run build`, `npm run size` | initial load 38,298 of 38,300 bytes gzipped; station chunk 22,349 of 22,450; scene art 24,211 of 60,000 |
+| Web e2e, Microsoft Edge | `npx playwright test`, `chromium` first and then the three phone projects | 702 passed, 458 skipped (project and viewport gating), 0 failed |
+| Mobile unit tests | `npm run test:mobile` (Jest) | 49 suites, 1341 tests passed |
+
+The new fit proofs cover the abandon question and a selected unstaffed module (es/en, text 100% and 130%), the portrait phone rail, and wide, tall and short portrait windows (also at 80% text). Station and shift keep `MIN_BUDGET` 276 landscape and 492 portrait.
+
 ## Known limitations
 
-- The initial web load grew by 620 bytes over 0.4.0 (38,388 against 37,768). The plan allowed 150: the allowance is **exceeded**. `BUDGET` is 38,400, which leaves 12 bytes of headroom, and a different zlib could change the result at that margin. The station chunk has 134 bytes of headroom under its 21,500.
-- At phone sizes the grid cell shows only the name and a mark; level, health and crew are in the **Details** sheet and the accessible name. The marks have no legend, and the hollow circle for "short of crew" is not self-explanatory. Locked and offline cells both use an `x`.
+- The initial web load is 530 bytes over 0.4.0 (38,298 against 37,768). The plan allowed 150: the allowance is **exceeded**, and the final review accepted it. `BUDGET` is 38,300; a different zlib or a different content hash moves the figure by a few bytes. The station chunk is 22,349 of 22,450.
+- At phone sizes the grid cell shows only the name and a mark; level, health and crew are in the **Details** sheet and the accessible name. The legend is in **Details** only. Locked and offline cells both use an `x`. The compact text is small (0.68rem) and has not been judged on a real phone.
 - At text 150% on a phone the screens use the scrolling fallback; no whole grid cell is visible above the pinned rail without scrolling.
+- Portrait windows that are neither a phone (480 px wide or less and 600 px tall or more) nor 800 px tall keep the rail capped at `max(6.5rem, 16dvh)`.
 - The report no longer shows which modules were offline in which tick: each tick has a count, and the names are listed once. In Spanish the per-tick count does not say that it counts modules.
 - At 360x640, text 130%, an offline "Invernadero" cell can break the word without a hyphen.
 - No fit fixture carries a previous report into the plan, so the resource changes shown beside the bars from shift 2 on have no committed fit proof. A review probe found they fit.
-- One fallback test in `station-layout.spec.ts` still has a debug log and rows that cannot fail.
-- A blocked **End shift** is marked disabled for assistive technology but has no dimmed style. The guard against a double activation of an order uses the wall clock (presentation only).
-- No button abandons a campaign in progress. The daily scenario, share codes, result sharing and unlocks are not offered (S4).
+- A blocked **End shift** is marked disabled for assistive technology but has no dimmed style (the station screen never shows it blocked).
+- The load-failure notice keeps its language if the language changes while it is shown.
+- The daily scenario, share codes, result sharing and unlocks are not offered (S4).
 - A reload during a report lands on the next plan; that report is not shown again.
-- The workshop module and the engineer, botanist and pilot roles have no rule of their own yet.
-- A module that needs crew produces nothing while nobody is assigned to it. The [design spec](../specs/2026-11-29-station-simulator-design.md) says an unassigned module runs at low output.
-- Two module descriptions in the game (es and en) promise effects the rules do not have: the greenhouse "lifts morale", and the workshop "turns spare parts into supplies and quicker repairs".
-- A successful order is not announced to screen readers; only a refused one is.
+- The workshop module and the engineer, botanist and pilot roles have no rule of their own yet; the workshop's description says it has no effect.
+- A module that needs crew produces nothing while nobody is assigned to it, where the [design spec](../specs/2026-11-29-station-simulator-design.md) says low output. The screen now says so; changing the rule is the owner's decision in S4.
 
 ## Owner checklist
 

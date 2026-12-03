@@ -12,12 +12,12 @@ A campaign is 30 shifts. The station starts with a reactor, a solar array, life 
 
 Each shift has two steps:
 
-1. **Plan.** Spend up to 4 orders: build, upgrade, repair, assign or unassign crew, set a module's mode (greenhouse: food or oxygen), expand the hull, recruit, or answer the announced event. The forecast gives the event's category and severity, never its result. A response costs one order (some also cost credits); doing nothing is always possible. Most orders that cannot be given stay listed with the reason (for example one you cannot pay for). Some are left out instead: upgrading a module at level 3, repairing an undamaged one, setting the current mode, building a module the hull tier or the unlocks do not allow, and expanding the hull at tier 3.
+1. **Plan.** Spend up to 4 orders: build, upgrade, repair, assign or unassign crew, set a module's mode (greenhouse: food or oxygen), expand the hull, recruit, or answer the announced event. The forecast gives the event's category and severity, never its result; the response group is headed by the event's name and severity. A response costs one order (some also cost credits). Doing nothing is the free default: the group states it ("If you do nothing: ...") and the `ignore` response is not offered as an order, although the rules still accept it. Each accepted order is announced with the orders left. Most orders that cannot be given stay listed with the reason (for example one you cannot pay for). Some are left out instead: upgrading a module at level 3, repairing an undamaged one, setting the current mode, building a module the hull tier or the unlocks do not allow, and expanding the hull at tier 3.
 2. **Report.** **End shift** resolves six ticks; the event applies at tick 3. The report shows the six ticks, the resource changes, the event's outcome, crew lost and the next forecast. In every window, each tick writes the resource values without units and counts the offline modules, and the summary names those modules once. **Continue** during the animation shows the rest at once; the next press goes back to the plan, or to the end screen when the campaign is over. With reduced motion the whole report appears immediately.
 
 Rules worth knowing:
 
-- A module that needs crew produces in proportion to the crew assigned to it, so with nobody assigned it produces nothing. Reactor power does not depend on crew.
+- A module that needs crew produces in proportion to the crew assigned to it, so with nobody assigned it produces nothing. Reactor power does not depend on crew. The [design spec](superpowers/specs/2026-11-29-station-simulator-design.md) says an unassigned module runs at low output; S1 gives it none. **Ruling:** S2 keeps the S1 rule and only says so on screen (the slot's name and details read "no crew: not producing", and the first plan of a campaign hints at assigning crew); whether the rule changes is the owner's decision in S4.
 - When power is short, the least important modules switch off first. A module at 0 health stays offline until repaired (2 supplies).
 - Of the crew roles, only the medic has a rule of its own in this version (an illness has no effect while one is aboard). The workshop module has no effect yet.
 - The hull has three tiers: 8, 14 and 20 unlocked slots, and room for 6, 7 and 8 crew. Expanding it costs credits (120, then 240) and needs upgraded modules and enough crew.
@@ -32,7 +32,11 @@ The campaign is not winnable by the repository's steady bot: over 500 seeds (`np
 
 ### Not offered yet
 
-The daily scenario (the core has it, the web does not start it), share codes, result sharing and the unlock codex are phase S4. There is also no button to abandon a campaign in progress: a new one starts from the end screen (**New run**), or after discarding a damaged save.
+The daily scenario (the core has it, the web does not start it), share codes, result sharing and the unlock codex are phase S4.
+
+## Starting over
+
+**Abandon campaign**, at the end of the plan's rail, asks first (the focus starts on **Keep playing**) and then replaces the saved campaign with a new one. A new campaign also starts from the end screen (**New run**), or after discarding a damaged save.
 
 ## Screens (web)
 
@@ -40,14 +44,16 @@ All use the console layout (`packages/core/src/layout/spec.ts`): a primary regio
 
 | Screen | Primary region | Rail and sheets |
 |---|---|---|
-| `station` (plan) | Shift and tier, four resource bars, forecast, 5x4 slot grid | Orders left, **End shift**, event response, orders for the selected slot and for the station. **Details** sheet: selected slot, crew list, forecast |
+| `station` (plan) | Shift and tier, four resource bars, forecast, 5x4 slot grid | Orders left, **End shift**, the new-campaign hint, the selected slot and its orders, the event response, station orders, **Abandon campaign**. **Details** sheet: selected slot, the mark legend, crew list, forecast |
 | Build picker | A sheet over `station`, opened from an empty slot | Every module the slot could take, with cost, power and crew need |
 | `shift` (report) | Six ticks, then the summary | **Continue** |
 | End | The shared end screen with the cause and the score terms | **New run** |
 
 The HUD **Games** button returns to the hub from the station and end screens and keeps the save; it is hidden on the shift report. A language change redraws the current screen without replaying the animation.
 
-Grid keys: arrows move between slots, Home and End go to the ends of a row, Enter selects (and opens the build picker on an empty slot), Escape clears the selection.
+Grid keys: arrows move between slots, Home and End go to the ends of a row, Enter selects (and opens the build picker on an empty slot), Escape clears the selection (from the rail it also returns the focus to the slot that was selected).
+
+On portrait phones (up to 480 px wide and at least 600 px tall) and on portrait windows at least 800 px tall, the plan takes the height its content needs and the rail gets the rest, never less than `max(6.5rem, 16dvh)`. Other portrait windows cap the rail at that value.
 
 ### Layout budgets and the compact cell
 
@@ -55,7 +61,7 @@ Grid keys: arrows move between slots, Home and End go to the ends of a row, Ente
 
 To hold that, small console regions (rem container queries in `station.css`) use a compact face:
 
-- A grid cell shows the module name plus a mark: `x` offline (also a dashed border and a struck name), `!` damaged, a hollow circle for short of crew. Level, health and crew are in the **Details** sheet and in the cell's accessible name.
+- A grid cell shows the module name plus a mark: `x` offline (also a dashed border and a struck name), `!` damaged, a hollow circle for short of crew (the **Details** sheet has the legend). Level, health and crew are in the **Details** sheet and in the cell's accessible name; a module idle for lack of crew says so there instead of its crew count.
 - The report sets its ticks in two columns, in smaller type.
 
 Roomier windows keep the full cell face. An Android client shares these budgets and needs its own compaction.
@@ -73,7 +79,7 @@ Roomier windows keep the full cell face. An Android client shares these budgets 
 |---|---|
 | `packages/core/src/station/` | State, content, orders, shift resolution, events, score, codec, bots |
 | `packages/core/src/models/station.ts`, `stationController.ts` | Screen view-models and the controller, platform-neutral, for web and a future Android client |
-| `packages/core/src/platform/stationStorage.ts`, `strings.station.ts` | Save slot; Spanish and English strings, registered at run time |
+| `packages/core/src/platform/stationStorage.ts`, `strings.station.ts`, `registerStrings.ts` | Save slot; Spanish and English strings, registered at run time |
 | `apps/web/src/view/station/` | `stationPage.ts` (entry), the station and shift screens, the build sheet, `station.css` |
 
 `runPage.ts` imports `stationPage` the first time the station is opened, so the engine, content, strings, screens and CSS ship in one lazy chunk. A failed load shows a notice and **Play** retries. Only the hub card, the loader, its two strings, the `?game=simulator` entry and the two layout ids are in the initial load.
@@ -82,10 +88,15 @@ Roomier windows keep the full cell face. An Android client shares these budgets 
 
 | Measure | Size | Budget |
 |---|---|---|
-| Initial load | 38,388 | 38,400 |
-| Station chunk, lazy | 21,366 | 21,500 |
+| Initial load | 38,298 | 38,300 |
+| Station chunk, lazy | 22,349 | 22,450 |
 
-The S2 plan allowed the initial load to grow by 150 bytes over 0.4.0 (37,768). It grew by 620, so the allowance is exceeded; `check-size.mjs` prints that and enforces only the budgets.
+The S2 plan allowed the initial load to grow by 150 bytes over 0.4.0 (37,768). It grew by 530, so the allowance is exceeded: the two Station taglines, the race-safe loader with its two strings and the new entry points pass it on their own. The final review accepted that and lowered the budget to 38,300; `check-size.mjs` prints the growth and enforces only the budgets. `registerStrings` lives in its own module (`platform/registerStrings.ts`) so that it ships with the station chunk.
+
+## Hand-off to Android (S3)
+
+- **Delete `apps/mobile/src/platform/games.ts` and its test (`apps/mobile/__tests__/platform/games.test.ts`)**, and import `GAMES`, `findGame` and `initialFocus` from `@kinfall/core/games/registry` again.
+- Reuse the core view-models and controller; Android needs its own compaction to meet the layout budgets above.
 
 ## Tests
 

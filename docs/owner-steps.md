@@ -17,13 +17,15 @@ The web station (branch `feat/station-web`, [how it works](station.md)) was test
 1. **Fit, in both orientations, in Spanish and English, text 100% and 130%:** the plan and the shift report need no page scroll, with the browser's own bars showing too (they make the window smaller than the screen; note the sizes where it turns into the scrolling fallback).
 2. **Text at 150%:** the fallback scrolls, **End shift** and **Continue** stay whole and reachable, and every slot can be reached.
 3. **Touch:** every slot and button is easy to hit; an empty slot opens the build sheet; a double tap on an order gives it once.
-4. **Compact cell:** judge whether the marks (`x` offline, `!` damaged, hollow circle short of crew) are understandable without a legend, whether the cell text is readable, and how long Spanish names break ("Invernadero").
-5. **Screen reader** (TalkBack on Android, VoiceOver on an iPhone): the name of a slot with a module carries its level, health (or offline) and crew; a refused order is read with its reason; a successful order is not announced (a known gap), so judge whether the control that keeps the focus tells you enough; the report is read once, after the ticks.
-6. **Save:** reload during the plan (same state) and during the report (next shift); close the browser and reopen; **Games** and back; then open Kinfall and check its save is untouched.
-7. **Reduced motion** (system setting): the report appears at once.
-8. **Other browsers:** repeat a shift in Firefox and Safari.
+4. **Compact cell and small text:** the compact bars, cells and report ticks are set at 0.68rem (about 10.9 px at 100% text), a deliberate trade to fit a phone. Check on a real phone, in both orientations, that they are readable at arm's length at 100% and 130%. Also judge whether the marks (`x` offline, `!` damaged, hollow circle short of crew; legend in **Details**) are understandable, and how long Spanish names break ("Invernadero").
+5. **Screen reader** (TalkBack on Android, VoiceOver on an iPhone): the name of a slot with a module carries its level, health (or offline) and crew; a refused order is read with its reason and an accepted one with the orders left (check that the move of focus does not cut it off); the report is read once, after the ticks.
+6. **Portrait phone:** select a slot and check that its orders show under the grid without hunting for them, with the browser bars showing too (under 600 px of window height the rail goes back to its small capped box).
+7. **Abandon campaign** (end of the rail): keeping is the default; yes starts a new campaign.
+8. **Save:** reload during the plan (same state) and during the report (next shift); close the browser and reopen; **Games** and back; then open Kinfall and check its save is untouched.
+9. **Reduced motion** (system setting): the report appears at once.
+10. **Other browsers:** repeat a shift in Firefox and Safari.
 
-Android has no station screens yet (phase S3), so its hub still shows the card as "coming soon" under its earlier name, Simulator / Simulador (a temporary override in `apps/mobile/src/platform/games.ts`, to be removed in S3). That is covered by Jest only: nothing of it was run on an emulator or a device.
+Android has no station screens yet (phase S3), so its hub still shows the card as "coming soon" under its earlier name, Simulator / Simulador (a temporary override in `apps/mobile/src/platform/games.ts`). **S3 must delete that file and its test** and read the shared registry again; check then that the Android hub offers the station and that nothing else still imports the override. That is covered by Jest only: nothing of it was run on an emulator or a device.
 
 ## Real-phone checks for 0.4.0 (game hub)
 
