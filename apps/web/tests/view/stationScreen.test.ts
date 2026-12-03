@@ -177,6 +177,22 @@ describe('station rail', () => {
     expect(station.querySelector('.station-forecast')).toBeNull();
   });
 
+  it('marks offline, damaged and short-handed modules with a shape on the cell face, and nothing else', () => {
+    const { station } = mount();
+    const state = createStation('marks', 'campaign', STATION_CONTENT);
+    state.slots[0]!.health = 0; // reactor offline
+    state.slots[1]!.health = 60; // solar array damaged (needs no crew)
+    state.slots[2]!.health = 40; // life support damaged and without its crew member
+    state.crew[0]!.slot = 3; // greenhouse staffed and healthy
+    renderStation(station, buildStationModel(state, STATION_CONTENT), { select() {}, act() {}, endPlan() {}, selected: () => null, actions: () => [] });
+    const mark = (slot: number) => cells(station)[slot]!.querySelector('.cell-mark');
+    expect(mark(0)!.textContent).toBe('×');
+    expect(mark(1)!.textContent).toBe('!');
+    expect(mark(2)!.textContent).toBe('!○');
+    for (const slot of [3, 4, 5, 19]) expect(mark(slot), `slot ${slot}`).toBeNull();
+    expect(mark(0)!.getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('shows the orders left and the resource bars with text values', () => {
     const { controller, station } = mount();
     controller.start();

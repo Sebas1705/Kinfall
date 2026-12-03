@@ -159,6 +159,7 @@ export const stationEn = {
   'station.report.event': '{event}: {response}',
   'station.report.noEvent': 'A quiet shift.',
   'station.report.offline': 'Offline modules: {names}',
+  'station.report.offlineCount': 'Offline: {n}',
   'station.report.next': 'Next shift',
 
   'station.end.won': 'The station endures',
@@ -386,6 +387,7 @@ export const stationEs: Record<StationStringKey, string> = {
   'station.report.event': '{event}: {response}',
   'station.report.noEvent': 'Un turno tranquilo.',
   'station.report.offline': 'Módulos sin energía: {names}',
+  'station.report.offlineCount': 'Sin energía: {n}',
   'station.report.next': 'Siguiente turno',
 
   'station.end.won': 'La estación resiste',

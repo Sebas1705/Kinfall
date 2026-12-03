@@ -52,7 +52,10 @@ export interface SlotAction {
 
 export interface ShiftModel {
   shift: number;
+  /** Per tick: the resource values, then how many modules were offline (only when some were). */
   ticks: { n: number; lines: string[] }[];
+  /** Localised line naming every module that was offline at some tick, each once, or null when none was. */
+  offlineLine: string | null;
   event: { text: string; outcome: string } | null;
   deltas: { id: ResourceId; delta: number; label: string }[];
   /** Ids of the crew lost during the shift (data); screens show `lostLine`. */
@@ -235,12 +238,14 @@ export function slotActions(state: StationState, content: StationContent, slot: 
 export function buildShiftModel(state: StationState, content: StationContent): ShiftModel {
   const report = state.report;
   const ended = state.phase === 'ended';
-  if (!report) return { shift: state.shift, ticks: [], event: null, deltas: [], lostCrew: [], lostLine: null, next: null, ended };
+  if (!report) return { shift: state.shift, ticks: [], offlineLine: null, event: null, deltas: [], lostCrew: [], lostLine: null, next: null, ended };
   const ticks = report.ticks.map((tk) => {
-    const lines = [RESOURCE_ORDER.map((id) => valueLabel(id, tk.resources[id])).join(', ')];
-    if (tk.offline.length > 0) lines.push(t('station.report.offline', { names: [...new Set(tk.offline)].map(moduleName).join(', ') }));
+    // Name and number only: six of these have to fit a phone, and the units are the ones the plan already shows.
+    const lines = [RESOURCE_ORDER.map((id) => `${resourceName(id)} ${tk.resources[id]}`).join(', ')];
+    if (tk.offline.length > 0) lines.push(t('station.report.offlineCount', { n: tk.offline.length }));
     return { n: tk.tick, lines };
   });
+  const dark = [...new Set(report.ticks.flatMap((tk) => tk.offline))];
   const ev = report.eventId !== null ? content.events[report.eventId] : undefined;
   // A shift with no chosen response means the player let the event run its course (every event has an 'ignore').
   const chosen = report.responseId ?? 'ignore';
@@ -248,6 +253,7 @@ export function buildShiftModel(state: StationState, content: StationContent): S
   return {
     shift: report.shift,
     ticks,
+    offlineLine: dark.length > 0 ? t('station.report.offline', { names: dark.map(moduleName).join(', ') }) : null,
     event: ev
       ? { text: eventName(ev.id), outcome: t('station.report.event', { event: eventName(ev.id), response: responseName(ev.id, chosen) }) }
       : null,

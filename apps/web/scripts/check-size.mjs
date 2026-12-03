@@ -26,9 +26,9 @@ const BUDGET = 38_400;
 // run; the line says so when the allowance is exceeded.
 const BASE_0_4_0 = 37_768;
 const MAX_GROWTH = 150;
-// Measured at 20_739 B gzipped (engine, content, strings es+en, screens and their CSS), rounded up with a
-// short headroom.
-const STATION_BUDGET = 21_000;
+// Measured at 21_366 B gzipped (engine, content, strings es+en, screens and their CSS, the compact console
+// variant included), rounded up with a short headroom.
+const STATION_BUDGET = 21_500;
 const ART_BUDGET = 60_000;
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const indexPath = join(dist, 'index.html');

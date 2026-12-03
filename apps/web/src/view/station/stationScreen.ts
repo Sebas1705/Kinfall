@@ -78,6 +78,10 @@ function cellContent(cell: SlotCell): Node[] {
   if (cell.crewNeeded! > 0 || cell.crew! > 0) {
     parts.push(el('span', { class: 'cell-meta' }, cell.crewNeeded! > 0 ? `${cell.crew}/${cell.crewNeeded}` : `${cell.crew}`));
   }
+  // Shapes, not colours: the compact cell drops the numbers, so trouble keeps a mark of its own on the face
+  // (offline, damaged, short of crew). The numbers stay in the cell's name and in the details sheet.
+  const mark = cell.offline ? '×' : `${cell.health! < 100 ? '!' : ''}${cell.crew! < cell.crewNeeded! ? '○' : ''}`;
+  if (mark) parts.push(el('span', { class: 'cell-mark', 'aria-hidden': 'true' }, mark));
   return parts;
 }
 

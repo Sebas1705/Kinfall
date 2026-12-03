@@ -151,6 +151,39 @@ describe('buildShiftModel', () => {
     expect(s.phase).toBe('plan');
   });
 
+  it('names the offline modules once for the whole report and only counts them in each tick', () => {
+    setLang('en');
+    const start = createStation('dark', 'campaign', C);
+    start.slots[0]!.health = 0;
+    start.slots[1]!.health = 0;
+    start.resources.power = 0;
+    const s = endPlan(start, C);
+    const m = buildShiftModel(s, C);
+    m.ticks.forEach((tick, i) => {
+      expect(tick.lines).toHaveLength(2);
+      expect(tick.lines[1]).toBe(`Offline: ${s.report!.ticks[i]!.offline.length}`);
+    });
+    expect(m.offlineLine).toMatch(/^Offline modules: /);
+    const names = m.offlineLine!.replace('Offline modules: ', '').split(', ');
+    expect(names).toContain('Life support');
+    expect(new Set(names).size).toBe(names.length);
+    expect(names.length).toBe(new Set(s.report!.ticks.flatMap((t) => t.offline)).size);
+  });
+
+  it('writes the tick values short (name and number, no units), so six of them fit a phone', () => {
+    setLang('en');
+    const s = endPlan(createStation('shift', 'campaign', C), C);
+    const r = s.report!.ticks[0]!.resources;
+    expect(buildShiftModel(s, C).ticks[0]!.lines[0]).toBe(`Power ${r.power}, Air ${r.air}, Supplies ${r.supplies}, Credits ${r.credits}`);
+  });
+
+  it('has no offline line when nothing went dark', () => {
+    const s = endPlan(createStation('shift', 'campaign', C), C);
+    expect(s.report!.ticks.every((t) => t.offline.length === 0)).toBe(true);
+    expect(buildShiftModel(s, C).offlineLine).toBeNull();
+    expect(buildShiftModel(createStation('none', 'campaign', C), C).offlineLine).toBeNull();
+  });
+
   it('has no event or next when the report says so', () => {
     const s = createStation('none', 'campaign', C);
     const m = buildShiftModel(s, C);

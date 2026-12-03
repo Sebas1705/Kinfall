@@ -36,12 +36,18 @@ export function stopShift(host: HTMLElement): void {
   timers.delete(host);
 }
 
-function summaryParts(model: ShiftModel): string[] {
-  const out: string[] = [];
-  out.push(model.deltas.length > 0 ? model.deltas.map((d) => d.label).join(', ') : t('station.report.noChange'));
-  out.push(model.event ? model.event.outcome : t('station.report.noEvent'));
-  out.push(model.lostLine ?? t('station.report.noCrewLost'));
-  if (model.next) out.push(`${t('station.report.next')}: ${model.next.text}`);
+interface SummaryPart {
+  text: string;
+  forecast?: boolean;
+}
+
+function summaryParts(model: ShiftModel): SummaryPart[] {
+  const out: SummaryPart[] = [];
+  out.push({ text: model.deltas.length > 0 ? model.deltas.map((d) => d.label).join(', ') : t('station.report.noChange') });
+  out.push({ text: model.event ? model.event.outcome : t('station.report.noEvent') });
+  if (model.offlineLine) out.push({ text: model.offlineLine });
+  out.push({ text: model.lostLine ?? t('station.report.noCrewLost') });
+  if (model.next) out.push({ text: `${t('station.report.next')}: ${model.next.text}`, forecast: true });
   return out;
 }
 
@@ -64,7 +70,8 @@ export function renderShift(host: HTMLElement, model: ShiftModel, h: ShiftHandle
         'li',
         { class: 'shift-tick' },
         el('span', { class: 'shift-tick-n' }, t('station.tick', { n: tk.n })),
-        ...tk.lines.map((line) => el('span', { class: 'shift-tick-line' }, line)),
+        // The values, then (only when something was dark) the offline count, which CSS sets beside the tick number.
+        ...tk.lines.map((line, k) => el('span', { class: `shift-tick-line${k > 0 ? ' shift-tick-offline' : ''}` }, line)),
       ),
     );
   };
@@ -83,10 +90,7 @@ export function renderShift(host: HTMLElement, model: ShiftModel, h: ShiftHandle
       el(
         'div',
         { class: 'shift-summary' },
-        el('p', {}, parts[0]),
-        el('p', {}, parts[1]),
-        el('p', {}, parts[2]),
-        parts[3] ? el('p', { class: 'station-forecast' }, parts[3]) : null,
+        ...parts.map((p) => el('p', p.forecast ? { class: 'station-forecast' } : {}, p.text)),
       );
     summaryBox.replaceChildren(summary());
     asideBox.replaceChildren(summary());
@@ -95,7 +99,7 @@ export function renderShift(host: HTMLElement, model: ShiftModel, h: ShiftHandle
     // One announcement of the whole summary, after the animation. The text goes in once the region is in the
     // page (a region that already holds text when it is inserted is not announced), and the parts are joined
     // with full stops so a screen reader pauses between them.
-    const text = `${parts.map((p) => p.replace(/[.\s]+$/, '')).join('. ')}.`;
+    const text = `${parts.map((p) => p.text.replace(/[.\s]+$/, '')).join('. ')}.`;
     timers.set(host, window.setTimeout(() => {
       timers.delete(host);
       if (status.isConnected) status.textContent = text;

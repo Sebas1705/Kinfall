@@ -2,13 +2,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLang, t } from '@kinfall/core/platform/i18n';
 import { ANNOUNCE_MS } from '../../src/view/station/shiftScreen';
-import { mount } from './stationHarness';
+import { createStationStorage } from '@kinfall/core/platform/stationStorage';
+import type { StorageLike } from '@kinfall/core/platform/runStorage';
+import { STATION_CONTENT } from '@kinfall/core/station/content';
+import { createStation } from '@kinfall/core/station/state';
+import { memory, mount } from './stationHarness';
 
 import { stopShift as stopShiftFor } from '../../src/view/station/shiftScreen';
 const ticks = (host: HTMLElement) => host.querySelectorAll('.shift-tick');
 const press = (host: HTMLElement) => host.querySelector<HTMLButtonElement>('button[data-action="continue"]')!;
 
-function setup(reduced = false) {
+function setup(reduced = false, storage?: StorageLike) {
   vi.useFakeTimers();
   window.matchMedia = ((q: string) => ({
     matches: reduced && q.includes('reduce'),
@@ -20,7 +24,7 @@ function setup(reduced = false) {
     onchange: null,
     dispatchEvent: () => false,
   })) as typeof window.matchMedia;
-  const m = mount();
+  const m = mount(storage);
   (document.getElementById('reduce-motion') as HTMLInputElement).checked = reduced;
   m.controller.start();
   return m;
@@ -84,6 +88,21 @@ describe('shift screen', () => {
     const main = shift.querySelector('.screen-primary .shift-summary-slot .shift-summary')!;
     const aside = shift.querySelector('.screen-rail .shift-aside .shift-summary')!;
     expect(aside.textContent).toBe(main.textContent);
+  });
+
+  it('names the offline modules once, in both summary copies and in the announcement', () => {
+    const state = createStation('dark', 'campaign', STATION_CONTENT);
+    state.slots[0]!.health = 0;
+    state.slots[1]!.health = 0;
+    state.resources.power = 0;
+    const storage = memory();
+    createStationStorage(storage, STATION_CONTENT).save(state);
+    const { controller, shift } = setup(true, storage);
+    controller.endPlan();
+    vi.advanceTimersByTime(ANNOUNCE_MS);
+    for (const q of ['.shift-summary-slot', '.shift-aside']) expect(shift.querySelector(`${q} .shift-summary`)!.textContent).toContain('Offline modules:');
+    expect(shift.querySelector('[role="status"]')!.textContent).toContain('Offline modules:');
+    for (const tick of ticks(shift)) expect(tick.textContent).not.toContain('Life support');
   });
 
   it('leaving the report cancels the tick and announcement timers', () => {

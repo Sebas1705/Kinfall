@@ -94,6 +94,7 @@
 }
 
 .station-cell {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -127,10 +128,9 @@
   line-height: 1.1;
 }
 
-/* Landscape (a phone on its side, a wide window; console or fallback): the glyph (a redundant cue next to the name) shrinks, and,
-   when the primary region is wide enough for it (a container query in rem, so a larger text size turns it off), the
-   heading and the status share a line and the four resource bars sit in one row. Together they let the whole plan
-   fit the primary region. */
+/* Landscape (a phone on its side, a wide window; console or fallback): the glyph (a redundant cue next to the name)
+   shrinks, the heading and the status share a line and, when the primary region is wide enough for it (a container
+   query in rem, so a larger text size turns it off), the four resource bars sit in one row. */
 #screen-station .screen-primary {
   container: station-primary / inline-size;
 }
@@ -140,24 +140,24 @@
   line-height: 1;
 }
 
+.app[data-orientation='landscape'] #screen-station .screen-primary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  column-gap: 0.75rem;
+}
+
+.app[data-orientation='landscape'] #screen-station .screen-primary > * {
+  grid-column: 1 / -1;
+}
+
+.app[data-orientation='landscape'] #screen-station .screen-primary > .screen-heading,
+.app[data-orientation='landscape'] #screen-station .screen-primary > .station-status {
+  grid-column: auto;
+  align-self: baseline;
+}
+
 @container station-primary (min-width: 24rem) {
-  .app[data-orientation='landscape'] #screen-station .screen-primary {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-content: start;
-    column-gap: 0.75rem;
-  }
-
-  .app[data-orientation='landscape'] #screen-station .screen-primary > * {
-    grid-column: 1 / -1;
-  }
-
-  .app[data-orientation='landscape'] #screen-station .screen-primary > .screen-heading,
-  .app[data-orientation='landscape'] #screen-station .screen-primary > .station-status {
-    grid-column: auto;
-    align-self: baseline;
-  }
-
   .app[data-orientation='landscape'] .station-bars {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.2rem 0.4rem;
@@ -205,8 +205,96 @@
   font-weight: 400;
 }
 
+.station-cell--offline {
+  border-style: dashed;
+  border-width: 2px;
+}
+
 .station-cell--offline .cell-text {
   text-decoration: line-through;
+}
+
+/* Trouble in shapes: x offline, ! damaged, o short of crew. */
+.cell-mark {
+  position: absolute;
+  top: 0;
+  right: 0.15rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.station-cell:has(.cell-mark) {
+  padding-top: 0.45rem;
+}
+
+/* ---- compact console ----
+   A console primary region that is small in text-sized terms (container queries in rem: a phone at any text size, a
+   short or narrow window) drops what the cell's name and the details sheet repeat: level, health, crew, the module's
+   letter and the words of empty and locked cells. Names, marks and the 44 px targets stay. */
+.app[data-mode='console'] #screen-station .screen-primary {
+  container-type: size;
+  gap: 0.15rem 0.75rem;
+}
+
+@container station-primary (max-width: 30rem) or (max-height: 30rem) {
+  .app[data-mode='console'] #screen-station .screen-heading {
+    font-size: 0.85rem;
+    line-height: 1.2;
+  }
+
+  .app[data-mode='console'] .station-status,
+  .app[data-mode='console'] #screen-station .screen-primary > .station-forecast {
+    font-size: 0.72rem;
+    line-height: 1.15;
+  }
+
+  .app[data-mode='console'] .station-bars {
+    gap: 0.1rem 0.4rem;
+  }
+
+  .app[data-mode='console'] .station-bar {
+    gap: 0;
+  }
+
+  .app[data-mode='console'] .station-bar-text {
+    font-size: 0.68rem;
+    line-height: 1.15;
+  }
+
+  .app[data-mode='console'] .station-bar-track {
+    height: 0.25rem;
+  }
+
+  .app[data-mode='console'] :is(.station-grid, .station-row) {
+    gap: 0.15rem;
+  }
+
+  .app[data-mode='console'] .station-cell {
+    min-height: 44px;
+    padding-block: 0.05rem;
+    padding-inline: 0.1rem;
+  }
+
+  .app[data-mode='console'] .station-cell:has(.cell-mark) {
+    padding-top: 0.45rem;
+  }
+
+  .app[data-mode='console'] .cell-meta,
+  .app[data-mode='console'] .station-cell--module .cell-glyph,
+  .app[data-mode='console'] :is(.station-cell--empty, .station-cell--locked) .cell-text {
+    display: none;
+  }
+
+  .app[data-mode='console'] .cell-glyph {
+    font-size: 0.85rem;
+    line-height: 1;
+  }
+
+  .app[data-mode='console'] .cell-text {
+    font-size: 0.68rem;
+    line-height: 1.05;
+  }
 }
 
 .station-cell[aria-selected='true'] {
@@ -273,7 +361,7 @@
 }
 
 .app[data-orientation='portrait'][data-mode='console'] #screen-station .screen-rail {
-  max-height: max(7.5rem, 22dvh);
+  max-height: max(6.5rem, 16dvh);
   overflow-y: auto;
   align-content: start;
   /* Rows follow their content (a capped grid would otherwise squeeze a row under its two-line label). */
@@ -284,10 +372,24 @@
   grid-column: 1 / -1;
 }
 
-/* Fallback: the rail stays pinned (as everywhere) but compact, orders left and End shift with the lists scrolling
-   inside, so the plan above it is not squeezed into a sliver. */
+/* Fallback: the rail stays pinned (as everywhere) but compact, so the plan above it is not squeezed into a sliver:
+   orders left and End shift share the first row (whole even in a short window) and the lists scroll inside. */
 .app[data-mode='fallback'] #screen-station .screen-rail {
   max-height: min(7.5rem, 30cqh);
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  column-gap: 0.75rem;
+}
+
+.app[data-mode='fallback'] #screen-station .screen-rail > .station-orders {
+  flex: 1 1 8rem;
+}
+
+.app[data-mode='fallback'] #screen-station .screen-rail > :is(.station-group, .station-selected, .station-note, .station-reason) {
+  flex-basis: 100%;
 }
 
 /* The details sheet keeps the forecast; inline (fallback) the primary region already shows it. */
@@ -353,20 +455,106 @@
   display: none;
 }
 
-/* Console layout: a tick reads as one flowing line (number then values) and is set tighter. */
+/* The rail never squeezes Continue under its label, however long the summary beside it. */
+#screen-shift .screen-rail > * {
+  flex-shrink: 0;
+}
+
+#screen-shift .screen-rail > .primary {
+  line-height: 1.1;
+  padding-block: 0.25rem;
+}
+
+/* Console layout: a tick is its number and offline count on one row, the values under them. */
+.app[data-mode='console'] #screen-shift .screen-primary {
+  container: shift-primary / size;
+  gap: 0.2rem;
+}
+
 .app[data-mode='console'] .shift-tick {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 0.4rem;
   padding: 0.1rem 0.4rem;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   line-height: 1.2;
 }
 
-.app[data-mode='console'] .shift-tick-n {
-  margin-inline-end: 0.4rem;
+.app[data-mode='console'] .shift-tick-line {
+  order: 1;
+  flex-basis: 100%;
+}
+
+.app[data-mode='console'] .shift-tick-offline {
+  order: 0;
+  flex-basis: auto;
+}
+
+/* The two-column portrait band would break Continue's word: it takes the whole row. */
+.app[data-orientation='portrait'][data-mode='console'] #screen-shift .screen-rail > .primary {
+  grid-column: 1 / -1;
 }
 
 .app[data-mode='console'] .shift-ticks {
   gap: 0.15rem;
+}
+
+.app[data-orientation='landscape'][data-mode='console'] #screen-shift .screen-rail {
+  container: shift-rail / size;
+}
+
+@container shift-primary (max-width: 30rem) or (max-height: 30rem) {
+  .app[data-mode='console'] #screen-shift .screen-heading {
+    font-size: 0.85rem;
+    line-height: 1.2;
+  }
+
+  /* Two columns, read across: 1 2 / 3 4 / 5 6. */
+  .app[data-mode='console'] .shift-ticks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.1rem;
+  }
+
+  .app[data-mode='console'] .shift-tick {
+    column-gap: 0.3rem;
+    padding: 0 0.25rem;
+    font-size: 0.68rem;
+    line-height: 1.15;
+  }
+
+  .app[data-mode='console'] .shift-tick-n {
+    font-size: 0.68rem;
+  }
+
+  .app[data-mode='console'] .shift-summary {
+    gap: 0.15rem;
+    font-size: 0.72rem;
+    line-height: 1.15;
+  }
+
+  .app[data-mode='console'] .shift-summary .station-forecast {
+    font-size: inherit;
+  }
+}
+
+@container shift-rail (max-height: 30rem) {
+  .app[data-mode='console'] #screen-shift .shift-aside {
+    margin-block-start: -0.2rem;
+  }
+
+  .app[data-mode='console'] .shift-summary {
+    gap: 0.1rem;
+    font-size: 0.68rem;
+    line-height: 1.15;
+  }
+
+  .app[data-mode='console'] .shift-summary .station-forecast {
+    font-size: inherit;
+  }
 }
 
 .shift-summary {
