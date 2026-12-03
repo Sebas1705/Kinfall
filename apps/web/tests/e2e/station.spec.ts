@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { setLanguage, tabTo } from './run-helpers';
-import { STATION_SAVE_KEY } from './station-helpers';
+import { openStationWithForecast, STATION_SAVE_KEY } from './station-helpers';
 
 const grid = (page: Page) => page.locator('#screen-station [role="grid"]');
 const cells = (page: Page) => page.locator('#screen-station [role="gridcell"]');
@@ -55,6 +55,8 @@ test('station keyboard flow: plan, build, End shift, report, Continue, reload re
   await buildDockingByKeyboard(page);
   await expect(ordersLeft(page)).toHaveText('Orders left: 3');
   await expect(page.locator('#screen-station [role="gridcell"]', { hasText: 'Docking bay' })).toHaveCount(1);
+  // The accepted order is announced.
+  await expect(page.locator('[data-announcer]')).toHaveText('Build Docking bay (45 cr) done. Orders left: 3');
 
   // End shift: six ticks, then the report with Continue.
   await tabTo(page, endShift(page));
@@ -167,6 +169,63 @@ test('station: Games returns to the hub and the save stays; Play resumes it', as
   await expect(grid(page)).toBeVisible();
   await expect(ordersLeft(page)).toHaveText('Orders left: 3');
   await expect(page.locator('#screen-station [role="gridcell"]', { hasText: 'Docking bay' })).toHaveCount(1);
+});
+
+test('station: abandoning the campaign asks first, keeping is the default', async ({ page }) => {
+  await openStation(page);
+  await buildDockingByKeyboard(page);
+  const before = await saved(page);
+  const abandon = page.locator('#screen-station [data-action="abandon"]');
+  await tabTo(page, abandon);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-action="abandon-no"]')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(abandon).toBeFocused();
+  expect(await saved(page)).toBe(before);
+  await page.keyboard.press('Enter');
+  await page.locator('[data-action="abandon-yes"]').click();
+  await expect(heading(page)).toBeFocused();
+  await expect(ordersLeft(page)).toHaveText('Orders left: 4');
+  await expect(page.locator('#screen-station [role="gridcell"]', { hasText: 'Docking bay' })).toHaveCount(0);
+  expect(await saved(page)).not.toBe(before);
+});
+
+test('station: a new player is told to assign crew, ignore is not an order and Escape returns to the slot', async ({ page }) => {
+  // A seeded plan with an announced event (a random campaign may open with none).
+  await openStationWithForecast(page, true);
+  const hint = page.locator('#screen-station .station-hint');
+  await expect(hint).toHaveText('Assign crew to modules so they produce.');
+  await expect(page.locator('#screen-station .station-response h3')).toContainText(/\(severity \d\): respond/);
+  await expect(page.locator('#screen-station .station-response .station-note')).toContainText('If you do nothing: ');
+  await expect(page.locator(`#screen-station [data-key*='"ignore"']`)).toHaveCount(0);
+  const lifeSupport = cells(page).nth(2);
+  await expect(lifeSupport).toHaveAttribute('aria-label', /no crew: not producing/);
+  await lifeSupport.click();
+  const assign = page.locator('#screen-station .station-order', { hasText: 'Assign' }).first();
+  await assign.focus();
+  await page.keyboard.press('Escape');
+  await expect(lifeSupport).toBeFocused();
+  await lifeSupport.click();
+  await assign.click();
+  await expect(lifeSupport).not.toHaveAttribute('aria-label', /not producing/);
+  await expect(hint).toHaveCount(0);
+});
+
+test('station: Play shows it is loading while the chunk is on its way', async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>((done) => (release = done));
+  await page.route(/stationPage/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/');
+  await page.locator('.hub-card[data-game="simulator"]').click();
+  const play = page.locator('#hub-play');
+  await play.click();
+  await expect(play).toHaveCSS('cursor', 'wait');
+  await expect(play).toHaveCSS('opacity', '0.7');
+  release();
+  await expect(grid(page)).toBeVisible();
 });
 
 test('station: Kinfall still starts from the hub and keeps its own save slot', async ({ page }) => {

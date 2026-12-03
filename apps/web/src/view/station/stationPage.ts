@@ -126,6 +126,7 @@ export async function startStationPage(host: StationHost): Promise<StationHandle
     select: (slot) => controller.select(slot),
     act: (action) => controller.act(action),
     endPlan: () => controller.endPlan(),
+    abandon: () => controller.newCampaign(),
     selected: () => controller.selected(),
     actions: () => controller.actions(),
   };

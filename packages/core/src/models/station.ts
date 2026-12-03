@@ -12,7 +12,7 @@ import type { Order } from '../station/orders';
 import { stationScore } from '../station/score';
 import { slotUnlocked } from '../station/state';
 import type { StationState } from '../station/state';
-import type { CrewRole, ModuleId, ResourceId, StationContent } from '../station/types';
+import type { CrewRole, ModuleDef, ModuleId, ResourceId, StationContent } from '../station/types';
 
 const RESOURCE_ORDER: readonly ResourceId[] = ['power', 'air', 'supplies', 'credits'];
 
@@ -26,6 +26,8 @@ export interface SlotCell {
   crew?: number;
   crewNeeded?: number;
   mode?: string;
+  /** True when the module produces nothing only because nobody is assigned to it. */
+  idle?: boolean;
   /** Full spoken label, e.g. "Slot 3, Greenhouse level 2, health 80%, 1 of 2 crew". */
   label: string;
 }
@@ -38,7 +40,16 @@ export interface StationModel {
   tier: 1 | 2 | 3;
   slots: SlotCell[];
   forecast: { text: string; category: string; severity: 1 | 2 | 3 } | null;
-  response: { options: { id: string; label: string; costCredits: number; affordable: boolean }[]; chosen: string | null } | null;
+  /** The event waiting for a response this shift. `options` lists every response of the rules, `ignore` included. */
+  response: {
+    event: { name: string; severity: 1 | 2 | 3 };
+    /** The label of what happens if the player does nothing (`ignore`, which is never offered as an order). */
+    defaultOutcome: string | null;
+    options: { id: string; label: string; costCredits: number; affordable: boolean }[];
+    chosen: string | null;
+  } | null;
+  /** A one-line tip for the first plan of a campaign with nobody assigned, or null. */
+  hint: string | null;
   crew: { id: string; role: CrewRole; morale: number; slot: number | null; label: string }[];
   canEndPlan: boolean;
 }
@@ -102,6 +113,13 @@ function forecastText(category: string, severity: number): string {
   return t('station.forecast', { category: t(`station.category.${category}` as StationStringKey), n: severity });
 }
 
+/** A crew module with output whose assigned crew scales all of it down to nothing (the scaling of `resolveShift`). */
+function unstaffed(def: ModuleDef, level: 1 | 2 | 3, crew: number): boolean {
+  if (def.crewNeeded <= 0) return false;
+  const output = Object.values(def.output[level - 1] ?? {}).filter((n) => n > 0);
+  return output.length > 0 && output.every((n) => Math.floor((n * Math.min(crew, def.crewNeeded)) / def.crewNeeded) === 0);
+}
+
 function buildCell(state: StationState, slot: number, content: StationContent): SlotCell {
   const head = t('station.slot.head', { n: slot + 1 });
   if (!slotUnlocked(state, slot, content)) return { slot, state: 'locked', label: `${head}, ${t('station.grid.locked')}` };
@@ -111,10 +129,19 @@ function buildCell(state: StationState, slot: number, content: StationContent): 
   const crew = moduleCrew(state, slot);
   const offline = m.health <= 0;
   const name = moduleName(m.moduleId);
-  // An offline module has no health to report, so its label says "offline" instead of "health 0%".
-  const parts = [head, offline ? t('station.slot.moduleOff', { name, level: m.level }) : t('station.slot.module', { name, level: m.level, health: m.health })];
-  if (def.crewNeeded > 0) parts.push(t('station.slot.crew', { n: crew, needed: def.crewNeeded }));
-  else if (crew > 0) parts.push(t('station.slot.crewExtra', { n: crew }));
+  const idle = !offline && unstaffed(def, m.level, crew);
+  // An offline module has no health to report, so its label says "offline" instead of "health 0%". An idle one says why
+  // it produces nothing instead of its crew count, in a shorter form so the label stays short.
+  const parts = [
+    head,
+    offline
+      ? t('station.slot.moduleOff', { name, level: m.level })
+      : t(idle ? 'station.slot.moduleIdle' : 'station.slot.module', { name, level: m.level, health: m.health }),
+  ];
+  if (!idle) {
+    if (def.crewNeeded > 0) parts.push(t('station.slot.crew', { n: crew, needed: def.crewNeeded }));
+    else if (crew > 0) parts.push(t('station.slot.crewExtra', { n: crew }));
+  }
   const cell: SlotCell = {
     slot,
     state: 'module',
@@ -126,6 +153,7 @@ function buildCell(state: StationState, slot: number, content: StationContent): 
     crewNeeded: def.crewNeeded,
     label: parts.join(', '),
   };
+  if (idle) cell.idle = true;
   if (m.mode !== null) cell.mode = m.mode;
   return cell;
 }
@@ -149,6 +177,8 @@ export function buildStationModel(state: StationState, content: StationContent):
     forecast: f ? { text: forecastText(f.category, f.severity), category: f.category, severity: f.severity } : null,
     response: pending
       ? {
+          event: { name: eventName(pending.id), severity: pending.severity },
+          defaultOutcome: pending.responses.some((r) => r.id === 'ignore') ? responseName(pending.id, 'ignore') : null,
           options: pending.responses.map((r) => ({
             id: r.id,
             label: responseName(pending.id, r.id),
@@ -165,6 +195,7 @@ export function buildStationModel(state: StationState, content: StationContent):
       slot: c.slot,
       label: t('station.crew.label', { role: crewName(state, c.id), morale: c.morale }),
     })),
+    hint: state.phase === 'plan' && state.shift === 1 && state.crew.every((c) => c.slot === null) ? t('station.hint.assign') : null,
     canEndPlan: state.phase === 'plan',
   };
 }
@@ -191,6 +222,8 @@ export function globalActions(state: StationState, content: StationContent): Slo
   const ev = state.pendingResponse !== null ? content.events[state.pendingResponse] : undefined;
   if (ev && state.chosenResponse === null) {
     for (const r of ev.responses) {
+      // Doing nothing is the default and costs nothing: choosing `ignore` would only spend an order.
+      if (r.id === 'ignore') continue;
       const label = `${t('station.order.respond')}: ${responseName(ev.id, r.id)}`;
       out.push(action(state, content, { type: 'respond', responseId: r.id }, r.costCredits > 0 ? withCost(label, r.costCredits) : label));
     }

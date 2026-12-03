@@ -177,3 +177,89 @@ for (const fixture of ['t1full', 'crewlost'] as const) {
     expect(m.scroll).toBeLessThanOrEqual(m.client + 1);
   });
 }
+
+// The abandon question opens at the end of the rail: it has to fit the same consoles, and its two buttons be reachable.
+for (const fixture of ['fresh', 'late'] as const) {
+  for (const lang of ['en', 'es'] as const) {
+    for (const size of [100, 130]) {
+      test(`${fixture} station ${lang} text ${size}%: the abandon question fits`, async ({ page }, info) => {
+        test.skip(info.project.name !== 'chromium', 'sets its own windows');
+        await prepare(page, fixture, 'station', lang, size);
+        for (const [width, height] of windows('station', size)) {
+          const where = `${fixture} abandon ${lang} ${size}% ${width}x${height}`;
+          await resize(page, width, height);
+          await page.locator('#screen-station [data-action="abandon"]').click();
+          await expect(page.locator('[data-action="abandon-no"]'), where).toBeFocused();
+          await expect(page.locator('[data-action="abandon-no"]'), where).toBeInViewport({ ratio: 0.99 }); // scroll offsets are whole pixels
+          // Focusing the question scrolled the rail's list; the proof reads the plan with the rail at its top.
+          await page.evaluate(() => document.querySelectorAll('.screen-rail, #screens').forEach((el) => (el.scrollTop = 0)));
+          await expectStationFits(page, 'station', where);
+          await page.locator('[data-action="abandon-no"]').click();
+        }
+      });
+    }
+  }
+}
+
+// With a slot selected the rail also holds its line and its orders: the plan still fits.
+for (const lang of ['en', 'es'] as const) {
+  for (const size of [100, 130]) {
+    test(`station ${lang} text ${size}%: fits with an unstaffed module selected`, async ({ page }, info) => {
+      test.skip(info.project.name !== 'chromium', 'sets its own windows');
+      for (const fixture of ['fresh', 'late'] as const) {
+        await prepare(page, fixture, 'station', lang, size);
+        // Slot 6 of the late station is a life support with nobody in it; slot 2 of the fresh one too.
+        await page.locator(`#screen-station [data-slot="${fixture === 'late' ? 6 : 2}"]`).click();
+        for (const [width, height] of windows('station', size)) {
+          await resize(page, width, height);
+          await expect(app(page)).toHaveAttribute('data-mode', 'console');
+          await expectStationFits(page, 'station', `${fixture} selected ${lang} ${size}% ${width}x${height}`);
+        }
+      }
+    });
+  }
+}
+
+// A portrait phone: the plan takes what it needs and the orders get the rest, so the selected slot's orders are in view.
+for (const lang of ['en', 'es'] as const) {
+  for (const size of [100, 130]) {
+    test(`station ${lang} text ${size}%: on a portrait phone the rail fills the space under the plan`, async ({ page }, info) => {
+      test.skip(info.project.name !== 'chromium', 'sets its own window');
+      await prepare(page, 'fresh', 'station', lang, size);
+      await resize(page, 360, 640);
+      await page.locator('#screen-station [data-slot="2"]').click();
+      const m = await page.evaluate(() => {
+        const box = (q: string) => document.querySelector(`#screen-station ${q}`)!.getBoundingClientRect();
+        const primary = document.querySelector('#screen-station .screen-primary')!;
+        const last = primary.lastElementChild!.getBoundingClientRect();
+        return {
+          blank: box('.screen-primary').bottom - last.bottom,
+          rail: box('.screen-rail').height,
+          floor: Math.max(parseFloat(getComputedStyle(document.documentElement).fontSize) * 6.5, innerHeight * 0.16),
+          first: box('.station-slot-orders button').bottom - box('.screen-rail').bottom,
+        };
+      });
+      expect(m.blank, 'blank space under the grid').toBeLessThan(8);
+      expect(m.rail).toBeGreaterThanOrEqual(m.floor - 1);
+      expect(m.first, 'the first order of the selected slot is in view without scrolling').toBeLessThanOrEqual(0.5);
+      if (size === 100) expect(m.rail).toBeGreaterThan(180);
+    });
+  }
+}
+
+// Wide or tall portrait windows, where the plan keeps its full cell face.
+test('station: tall and short portrait windows fit', async ({ page }, info) => {
+  test.skip(info.project.name !== 'chromium', 'sets its own windows');
+  await prepare(page, 'late', 'station', 'es', 100);
+  for (const [width, height] of [[481, 492], [500, 540], [520, 700], [600, 800], [800, 1280], [412, 915], [480, 600], [480, 599]] as const) {
+    await resize(page, width, height);
+    await expect(app(page)).toHaveAttribute('data-mode', 'console');
+    await expectStationFits(page, 'station', `late station es 100% ${width}x${height}`);
+  }
+  await setTextSize(page, 80);
+  for (const [width, height] of [[412, 600], [480, 600], [480, 915]] as const) {
+    await resize(page, width, height);
+    await expect(app(page)).toHaveAttribute('data-mode', 'console');
+    await expectStationFits(page, 'station', `late station es 80% ${width}x${height}`);
+  }
+});

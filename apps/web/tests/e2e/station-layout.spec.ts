@@ -60,7 +60,8 @@ for (const screen of ['station', 'shift'] as const) {
 }
 
 // In the fallback (a window under the budget, or a phone at 150% text) the station's rail stays pinned but compact, so the plan is not squeezed
-// into a sliver: part of the grid shows without scrolling and End shift stays in view.
+// into a sliver: at 100% part of the grid shows without scrolling, and End shift stays in view everywhere (at 150% no
+// whole cell fits above the rail, so only End shift is asserted there).
 const visibleCells = (page: Page) =>
   page.evaluate(() => {
     const rail = document.querySelector('#screen-station .screen-rail')!.getBoundingClientRect();
@@ -68,9 +69,9 @@ const visibleCells = (page: Page) =>
   });
 for (const win of [
   { name: '360x480', width: 360, height: 480, size: 100, atLeast: 5 },
-  { name: '640x300', width: 640, height: 300, size: 100, atLeast: 0 },
-  { name: '360x640', width: 360, height: 640, size: 150, atLeast: 0 },
-  { name: '640x360', width: 640, height: 360, size: 150, atLeast: 0 },
+  { name: '640x300', width: 640, height: 300, size: 100, atLeast: 5 },
+  { name: '360x640', width: 360, height: 640, size: 150, atLeast: null },
+  { name: '640x360', width: 640, height: 360, size: 150, atLeast: null },
 ] as const) {
   for (const lang of ['en', 'es'] as const) {
     test(`station fallback ${win.name} ${lang} text ${win.size}%: End shift stays whole in the pinned rail`, async ({ page }, info) => {
@@ -78,8 +79,7 @@ for (const win of [
       await prepare(page, 'station', lang, win.size, true);
       await resize(page, win.width, win.height);
       await expect(app(page)).toHaveAttribute('data-mode', 'fallback');
-      console.log(win.name, lang, win.size, await visibleCells(page));
-      expect(await visibleCells(page)).toBeGreaterThanOrEqual(win.atLeast);
+      if (win.atLeast !== null) expect(await visibleCells(page)).toBeGreaterThanOrEqual(win.atLeast);
       await expect(page.locator('#screen-station [data-action="end-shift"]')).toBeInViewport({ ratio: 1 });
     });
   }

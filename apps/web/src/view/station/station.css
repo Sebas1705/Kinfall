@@ -9,6 +9,7 @@
   gap: 0.3rem;
 }
 
+.station-legend,
 .station-status,
 .station-forecast,
 .station-orders,
@@ -370,6 +371,25 @@
 
 .app[data-orientation='portrait'][data-mode='console'] #screen-station .screen-rail > :is(.station-group, .station-selected, .station-note) {
   grid-column: 1 / -1;
+}
+
+/* Portrait phones and tall portrait windows: the plan takes the height its content needs and the orders get the rest,
+   never less than the cap above. A box sized by its content cannot answer size queries, so the screen takes over as
+   the compact variant's container (as wide as the plan; a phone compacts by that width). Other portrait windows (wider
+   and short) keep the capped rail, where the plan's own height decides the variant. */
+@media (max-width: 480px) and (min-height: 600px), (min-height: 800px) {
+  .app[data-orientation='portrait'][data-mode='console'] #screen-station:not([hidden]) {
+    container: station-primary / size;
+    grid-template-rows: minmax(0, max-content) minmax(max(6.5rem, 16dvh), 1fr);
+  }
+
+  .app[data-orientation='portrait'][data-mode='console'] #screen-station .screen-primary {
+    container-type: normal;
+  }
+
+  .app[data-orientation='portrait'][data-mode='console'] #screen-station .screen-rail {
+    max-height: none;
+  }
 }
 
 /* Fallback: the rail stays pinned (as everywhere) but compact, so the plan above it is not squeezed into a sliver:

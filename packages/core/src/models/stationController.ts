@@ -154,6 +154,8 @@ export function createStationController(deps: StationControllerDeps): StationCon
       state = r.state;
       save();
       showStation(false);
+      // After the redraw (which announces the screen), so the result of the order is what is read.
+      ui.announce(t('station.done', { order: action.label, n: state.orders }));
     },
     endPlan() {
       if (phase !== 'station' || !state || state.phase !== 'plan') return;

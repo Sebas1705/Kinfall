@@ -21,14 +21,19 @@ import { fileURLToPath } from 'node:url';
 // (measured 38_311).
 // Raised to 38_400 for the review fixes (busy state that survives a hub re-render, show() failure handling,
 // notice ownership): measured 38_363.
-const BUDGET = 38_400;
+// Lowered to 38_300 after the final review: registerStrings moved out of i18n.ts into the station chunk (-109 from
+// 38_388), so the saving does not become the next feature's headroom. Measured 38_298, with the busy style of the hub's
+// Play button (+19). Two bytes of headroom: a change of lazy chunk hashes or of zlib can move the figure by that much.
+const BUDGET = 38_300;
 // The plan allows the station to grow the initial load by 150 B over the 0.4.0 measurement. Reported on every
 // run; the line says so when the allowance is exceeded.
 const BASE_0_4_0 = 37_768;
 const MAX_GROWTH = 150;
-// Measured at 21_366 B gzipped (engine, content, strings es+en, screens and their CSS, the compact console
-// variant included), rounded up with a short headroom.
-const STATION_BUDGET = 21_500;
+// Measured at 22_349 B gzipped (engine, content, strings es+en, screens and their CSS, the compact console
+// variant included), rounded up with a short headroom. From 21_366: registerStrings moving in from the initial load
+// (+130, to 21_496) and the final review's features (+853: the named event and its default, accepted-order
+// announcements, the unstaffed note, legend and hint, abandon with confirm, rail focus, the portrait rail CSS; es+en).
+const STATION_BUDGET = 22_450;
 const ART_BUDGET = 60_000;
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const indexPath = join(dist, 'index.html');

@@ -62,6 +62,21 @@ describe('station strings', () => {
   });
 });
 
+describe('module descriptions', () => {
+  it('claim only what the rules do', () => {
+    expect(stationEn['station.module.greenhouse.desc']).toBe('Grows supplies, or air in oxygen mode.');
+    expect(stationEs['station.module.greenhouse.desc']).toBe('Cultiva suministros, o aire en modo oxígeno.');
+    // The workshop has no output and no rule reads it: its text must not promise anything.
+    expect(STATION_CONTENT.modules.workshop.output.every((o) => Object.keys(o).length === 0)).toBe(true);
+    expect(stationEn['station.module.workshop.desc']).toBe('A crew post with no effect yet.');
+    expect(stationEs['station.module.workshop.desc']).toBe('Un puesto de tripulación, aún sin efecto.');
+  });
+
+  it('has no unused crew-lost list line', () => {
+    expect(keys).not.toContain('station.report.crewLost');
+  });
+});
+
 describe('registerStrings', () => {
   it('lives outside i18n.ts, so its body stays out of the initial bundle', () => {
     expect(Object.keys(i18n)).not.toContain('registerStrings');

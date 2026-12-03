@@ -1,13 +1,13 @@
 // Station planning screen: DOM rendering of the StationModel. The primary region holds the status line,
 // the resource bars and the slot grid (5 columns by 4 rows, slot = row * 5 + column, like the state's slots).
-// The rail holds Orders left, End shift and the orders for
-// the selected slot, the station and the pending event; the sheet store holds the slot detail, the crew
-// list and the forecast. Everything is redrawn from the model on each change, and the focus is put back
-// where it was (a cell, or the same order button) so keyboard and screen-reader users keep their place.
+// The rail holds Orders left, End shift, the orders for the selected slot, the pending event and the station, and
+// Abandon campaign; the sheet store holds the slot detail, the mark legend, the crew list and the forecast.
+// Everything is redrawn from the model on each change, and the focus is put back where it was (a cell, or the same
+// order button) so keyboard and screen-reader users keep their place.
 import type { SlotAction, SlotCell, StationModel } from '@kinfall/core/models/station';
 import { t } from '@kinfall/core/platform/i18n';
 import type { StationStringKey } from '@kinfall/core/platform/strings.station';
-import { el, sheetStore } from '../screens/dom';
+import { confirmInline, el, sheetStore } from '../screens/dom';
 import type { SheetHandle } from '../sheet';
 import { openBuildSheet } from './buildSheet';
 
@@ -15,6 +15,8 @@ export interface StationHandlers {
   select(slot: number | null): void;
   act(action: SlotAction): void;
   endPlan(): void;
+  /** Drops the campaign in progress and starts a new one (asked for twice in the rail). */
+  abandon(): void;
   selected(): number | null;
   actions(): SlotAction[];
 }
@@ -107,13 +109,16 @@ function bars(model: StationModel): HTMLElement {
 function slotDetail(model: StationModel, selected: number | null): HTMLElement {
   const cell = selected === null ? undefined : model.slots[selected];
   const box = el('section', { class: 'station-detail' }, el('h3', {}, t('station.detail.slot')));
+  const legend = el('p', { class: 'station-legend' }, t('station.detail.legend'));
   if (!cell) {
-    box.append(el('p', {}, t('station.detail.none')));
+    box.append(el('p', {}, t('station.detail.none')), legend);
     return box;
   }
   box.append(el('p', {}, cell.label));
+  if (cell.idle) box.append(el('p', {}, t('station.detail.idle')));
   if (cell.moduleId) box.append(el('p', {}, t(`station.module.${cell.moduleId}.desc` as StationStringKey)));
   if (cell.mode) box.append(el('p', {}, `${t('station.order.mode')}: ${t(`station.mode.${cell.mode}` as StationStringKey)}`));
+  box.append(legend);
   return box;
 }
 
@@ -133,6 +138,15 @@ function crewList(model: StationModel): HTMLElement {
   return box;
 }
 
+/** Makes `slot` the grid's one tab stop and focuses it. */
+function focusCell(host: HTMLElement, slot: number): void {
+  const cells = [...host.querySelectorAll<HTMLElement>('[role="gridcell"]')];
+  const target = cells[slot];
+  if (!target) return;
+  for (const c of cells) c.tabIndex = c === target ? 0 : -1;
+  target.focus();
+}
+
 /** Renders `model` into `host` (the station section) and keeps the focus where the player had it. */
 export function renderStation(host: HTMLElement, model: StationModel, h: StationHandlers): void {
   closeStationSheet(host);
@@ -143,7 +157,9 @@ export function renderStation(host: HTMLElement, model: StationModel, h: Station
 
   const selected = h.selected();
   const actions = h.actions();
-  const rovingSlot = restoreSlot ?? selected ?? 0;
+  // The grid's previous tab stop is where the player last was, once the selection and the focused control are gone.
+  const lastSlot = host.querySelector<HTMLElement>('[role="gridcell"][tabindex="0"]')?.dataset.slot;
+  const rovingSlot = restoreSlot ?? selected ?? Number(lastSlot ?? 0);
 
   // ---- the grid ----
   const cellEls: HTMLElement[] = model.slots.map((cell) => {
@@ -170,12 +186,7 @@ export function renderStation(host: HTMLElement, model: StationModel, h: Station
   for (let r = 0; r < ROWS; r++) rows.push(el('div', { role: 'row', class: 'station-row' }, ...cellEls.slice(r * COLUMNS, (r + 1) * COLUMNS)));
   const grid = el('div', { role: 'grid', class: 'station-grid', 'aria-label': t('station.grid.label') }, ...rows);
 
-  const moveTo = (slot: number): void => {
-    const target = cellEls[slot];
-    if (!target) return;
-    for (const c of cellEls) c.tabIndex = c === target ? 0 : -1;
-    target.focus();
-  };
+  const moveTo = (slot: number): void => focusCell(host, slot);
 
   grid.addEventListener('keydown', (ev) => {
     const cell = ev.target instanceof HTMLElement ? ev.target.closest<HTMLElement>('[role="gridcell"]') : null;
@@ -265,7 +276,7 @@ export function renderStation(host: HTMLElement, model: StationModel, h: Station
     );
     b.addEventListener('click', () => {
       const key = JSON.stringify(a.order);
-      const now = Date.now();
+      const now = performance.now();
       // The redrawn button receives the second click of a double click: let it through only once the guard has passed.
       const last = lastActs.get(host);
       if (a.enabled && last?.key === key && now - last.at < REPEAT_GUARD_MS) return;
@@ -274,8 +285,8 @@ export function renderStation(host: HTMLElement, model: StationModel, h: Station
     });
     return el('div', { class: 'station-order-item' }, b, reasonId ? el('p', { class: 'station-reason', id: reasonId }, a.reason ?? '') : null);
   };
-  const group = (title: StationStringKey, items: HTMLElement[]): HTMLElement | null =>
-    items.length === 0 ? null : el('div', { class: 'station-group', role: 'group', 'aria-label': t(title) }, el('h3', {}, t(title)), ...items);
+  const group = (kind: string, title: string, items: HTMLElement[]): HTMLElement | null =>
+    items.length === 0 ? null : el('div', { class: `station-group ${kind}`, role: 'group', 'aria-label': title }, el('h3', {}, title), ...items);
 
   const slotActions = actions.filter((a) => SLOT_ORDERS.has(a.order.type) && a.order.type !== 'build');
   const globalOrders = actions.filter((a) => a.order.type === 'hull' || a.order.type === 'recruit');
@@ -288,14 +299,32 @@ export function renderStation(host: HTMLElement, model: StationModel, h: Station
       : null;
   buildOpen?.querySelector('button')!.addEventListener('click', (ev) => openBuild(selected!, ev.currentTarget as HTMLElement));
 
-  const chosen = model.response?.chosen ?? null;
-  const chosenLabel = chosen !== null ? model.response!.options.find((o) => o.id === chosen)?.label : undefined;
-  const responseGroup =
-    responses.length > 0
-      ? group('station.response.title', responses.map(orderButton))
-      : chosenLabel
-        ? el('p', { class: 'station-note' }, t('station.response.chosen', { name: chosenLabel }))
-        : null;
+  // The pending event: named in the heading, with what happens if nothing is done, or with the response given.
+  const eventGroup = (): HTMLElement | null => {
+    const r = model.response;
+    if (!r) return null;
+    const chosen = r.chosen !== null ? r.options.find((o) => o.id === r.chosen)?.label : undefined;
+    const note =
+      chosen !== undefined
+        ? t('station.response.chosen', { name: chosen })
+        : responses.length > 0 && r.defaultOutcome !== null
+          ? t('station.response.default', { name: r.defaultOutcome })
+          : null;
+    const items = [...(note === null ? [] : [el('p', { class: 'station-note' }, note)]), ...responses.map(orderButton)];
+    return group('station-response', t('station.response.heading', { event: r.event.name, n: r.event.severity }), items);
+  };
+
+  const abandon = el('button', { type: 'button', class: 'secondary station-order', 'data-action': 'abandon', 'data-key': 'abandon' }, t('station.abandon'));
+  abandon.addEventListener('click', () =>
+    confirmInline(abandon, {
+      question: t('station.abandonAsk'),
+      yes: t('station.abandonYes'),
+      no: t('station.abandonNo'),
+      yesAction: 'abandon-yes',
+      noAction: 'abandon-no',
+      onYes: () => h.abandon(),
+    }),
+  );
 
   const rail = el(
     'div',
@@ -305,11 +334,14 @@ export function renderStation(host: HTMLElement, model: StationModel, h: Station
     model.forecast ? el('p', { class: 'station-forecast station-forecast--rail' }, model.forecast.text) : null,
     endShift,
     model.canEndPlan ? null : el('p', { class: 'station-reason', id: endReasonId }, t('station.order.endPlanBlocked')),
-    responseGroup,
+    // The selected slot first (it is what the player just asked for), then the new-campaign hint, the event and the station.
     selectedCell ? el('p', { class: 'station-selected' }, selectedCell.label) : null,
     buildOpen ? el('div', { class: 'station-group' }, buildOpen) : null,
-    group('station.actions.slot', slotActions.map(orderButton)),
-    group('station.actions.global', globalOrders.map(orderButton)),
+    group('station-slot-orders', t('station.actions.slot'), slotActions.map(orderButton)),
+    model.hint !== null ? el('p', { class: 'station-note station-hint' }, model.hint) : null,
+    eventGroup(),
+    group('station-global-orders', t('station.actions.global'), globalOrders.map(orderButton)),
+    el('div', { class: 'station-group station-abandon' }, abandon),
   );
 
   // ---- the primary region ----
@@ -331,18 +363,22 @@ export function renderStation(host: HTMLElement, model: StationModel, h: Station
     model.forecast ? el('p', { class: 'station-forecast station-forecast--sheet' }, model.forecast.text) : null,
   );
 
-  // Escape clears the selection from the grid or the rail (a sheet handles its own Escape).
+  // Escape clears the selection from the grid or the rail (a sheet and an open question handle their own Escape).
+  // From the rail the focus goes back to the cell that was selected.
   const onEscape = (ev: KeyboardEvent): void => {
-    if (ev.key !== 'Escape' || h.selected() === null) return;
+    const was = h.selected();
+    if (ev.key !== 'Escape' || ev.defaultPrevented || was === null) return;
     ev.preventDefault();
+    const fromRail = rail.contains(ev.target as Node);
     h.select(null);
+    if (fromRail) focusCell(host, was);
   };
   primary.addEventListener('keydown', onEscape);
   rail.addEventListener('keydown', onEscape);
 
   host.replaceChildren(primary, rail, store);
 
-  // Put the focus back: the same order button, else the cell that held it or the selected one.
+  // Put the focus back: the same order button, else the cell that held it, the selected one or the last tab stop.
   if (active) {
     const byKey = restoreKey !== null ? [...host.querySelectorAll<HTMLElement>('[data-key]')].find((n) => n.dataset.key === restoreKey) : undefined;
     (byKey ?? cellEls[rovingSlot] ?? cellEls[0])?.focus();

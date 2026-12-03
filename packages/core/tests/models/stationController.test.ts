@@ -97,6 +97,19 @@ describe('createStationController', () => {
     expect(savedState(slot).orders).toBe(before.orders - 1);
   });
 
+  it('announces every accepted order with its label and the orders left (en and es)', () => {
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const { controller, calls } = setup();
+      controller.start();
+      controller.select(7);
+      const build = controller.actions().find((a) => a.enabled && a.order.type === 'build')!;
+      controller.act(build);
+      expect(calls.announce).toEqual([lang === 'en' ? `${build.label} done. Orders left: 3` : `${build.label}: hecho. Órdenes restantes: 3`]);
+    }
+    setLang('en');
+  });
+
   it('announces a rejected order and changes nothing', () => {
     const { controller, calls, slot } = setup();
     controller.start();

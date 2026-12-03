@@ -129,7 +129,11 @@ describe('slotActions', () => {
           total++;
         }
       }
-      for (const a of globalActions(s, C)) expect(a.enabled).toBe(applyOrder(s, a.order, C).ok);
+      for (const a of globalActions(s, C)) {
+        expect(a.enabled).toBe(applyOrder(s, a.order, C).ok);
+        // Doing nothing is never offered as a paid order.
+        if (a.order.type === 'respond') expect(a.order.responseId).not.toBe('ignore');
+      }
     }
     expect(total).toBeGreaterThan(500);
     expect(disabled).toBeGreaterThan(0);
@@ -354,6 +358,79 @@ describe('localisation', () => {
         if (shm.event) expect(shm.event.outcome.length).toBeLessThan(100);
       }
     }
+    setLang('en');
+  });
+});
+
+describe('pending event', () => {
+  it('names the event, its severity and what happens if nothing is done (en and es)', () => {
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const s = createStation('fresh', 'campaign', C);
+      const def = C.events[s.pendingResponse!]!;
+      const r = buildStationModel(s, C).response!;
+      expect(r.event).toEqual({ name: t(`station.event.${def.id}.name` as never), severity: def.severity });
+      expect(r.defaultOutcome).toBe(t(`station.event.${def.id}.ignore` as never));
+    }
+    setLang('en');
+  });
+
+  it('offers every response except ignore, which stays free to the rules', () => {
+    setLang('en');
+    for (const id of Object.keys(C.events)) {
+      const s = createStation('fresh', 'campaign', C);
+      s.pendingResponse = id;
+      const offered = globalActions(s, C).flatMap((a) => (a.order.type === 'respond' ? [a.order.responseId] : []));
+      expect(offered, id).toEqual(C.events[id]!.responses.map((r) => r.id).filter((r) => r !== 'ignore'));
+      expect(offered.length, id).toBeGreaterThan(0);
+      expect(applyOrder(s, { type: 'respond', responseId: 'ignore' }, C).ok, id).toBe(true);
+    }
+  });
+});
+
+describe('unstaffed modules', () => {
+  const idle = { en: 'no crew: not producing', es: 'sin gente: parado' } as const;
+
+  it('says so in the cell label of a crew module with output and nobody in it (en and es)', () => {
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const s = createStation('idle', 'campaign', C);
+      const slots = buildStationModel(s, C).slots;
+      // Life support (2) and greenhouse (3) produce only with crew.
+      for (const i of [2, 3]) {
+        expect(slots[i]!.idle).toBe(true);
+        expect(slots[i]!.label).toContain(idle[lang]);
+        expect(slots[i]!.label).toContain('100%');
+      }
+      // The reactor makes power without crew, the solar array and the habitat need none.
+      for (const i of [0, 1, 4]) {
+        expect(slots[i]!.idle).toBeFalsy();
+        expect(slots[i]!.label).not.toContain(idle[lang]);
+      }
+    }
+    setLang('en');
+  });
+
+  it('stops saying it once the module is staffed, and never for offline or output-less modules', () => {
+    setLang('en');
+    let s = createStation('idle', 'campaign', C);
+    s = applyOrder(s, { type: 'assign', crewId: 'c1', slot: 2 }, C).state;
+    expect(buildStationModel(s, C).slots[2]!.idle).toBeFalsy();
+    expect(buildStationModel(s, C).slots[2]!.label).toContain('1 of 1 crew');
+    s.slots[3]!.health = 0;
+    expect(buildStationModel(s, C).slots[3]!.idle).toBeFalsy();
+    s.slots[5] = { moduleId: 'workshop', level: 1, health: 100, mode: null };
+    expect(buildStationModel(s, C).slots[5]!.idle).toBeFalsy();
+  });
+
+  it('hints at assigning crew only on the first plan of a campaign with nobody assigned', () => {
+    setLang('en');
+    const s = createStation('hint', 'campaign', C);
+    expect(buildStationModel(s, C).hint).toBe('Assign crew to modules so they produce.');
+    expect(buildStationModel(applyOrder(s, { type: 'assign', crewId: 'c1', slot: 2 }, C).state, C).hint).toBeNull();
+    expect(buildStationModel(advance(endPlan(s, C), C), C).hint).toBeNull();
+    setLang('es');
+    expect(buildStationModel(s, C).hint).toBe('Asigna tripulación a los módulos para que produzcan.');
     setLang('en');
   });
 });

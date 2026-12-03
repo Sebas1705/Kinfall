@@ -105,7 +105,7 @@ describe('station rail', () => {
     const { station } = mount();
     const model = { ...buildStationModel(createStation('blocked', 'campaign', STATION_CONTENT), STATION_CONTENT), canEndPlan: false };
     const endPlan = vi.fn();
-    renderStation(station, model, { select() {}, act() {}, endPlan, selected: () => null, actions: () => [] });
+    renderStation(station, model, { select() {}, act() {}, endPlan, abandon() {}, selected: () => null, actions: () => [] });
     const end = station.querySelector<HTMLButtonElement>('button[data-action="end-shift"]')!;
     expect(end.disabled).toBe(false);
     expect(end.getAttribute('aria-disabled')).toBe('true');
@@ -116,18 +116,18 @@ describe('station rail', () => {
     end.click();
     expect(endPlan).not.toHaveBeenCalled();
     // A redraw keeps the focus on it (it is found again by its key).
-    renderStation(station, model, { select() {}, act() {}, endPlan, selected: () => null, actions: () => [] });
+    renderStation(station, model, { select() {}, act() {}, endPlan, abandon() {}, selected: () => null, actions: () => [] });
     expect(document.activeElement).toBe(station.querySelector('button[data-action="end-shift"]'));
   });
 
   it('a double click on a repeatable order gives it once; a click after the guard gives it again', () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.useFakeTimers({ toFake: ['performance'] });
     try {
       const { station } = mount();
       const state = createStation('repeat', 'campaign', STATION_CONTENT);
       const model = buildStationModel(state, STATION_CONTENT);
       const act = vi.fn();
-      const h = { select() {}, act, endPlan() {}, selected: () => null, actions: () => [{ order: { type: 'recruit' as const, role: 'engineer' as const }, label: 'Recruit Engineer', enabled: true, reason: null }] };
+      const h = { select() {}, act, endPlan() {}, abandon() {}, selected: () => null, actions: () => [{ order: { type: 'recruit' as const, role: 'engineer' as const }, label: 'Recruit Engineer', enabled: true, reason: null }] };
       renderStation(station, model, h);
       const recruit = () => station.querySelector<HTMLButtonElement>('.station-order:not([aria-disabled="true"])[data-key*="recruit"]')!;
       expect(recruit()).not.toBeNull();
@@ -169,11 +169,11 @@ describe('station rail', () => {
     const { station } = mount();
     const base = buildStationModel(createStation('forecast', 'campaign', STATION_CONTENT), STATION_CONTENT);
     const model = { ...base, forecast: { ...base.forecast!, text: 'Incoming: fault, severity 1' } };
-    renderStation(station, model, { select() {}, act() {}, endPlan() {}, selected: () => null, actions: () => [] });
+    renderStation(station, model, { select() {}, act() {}, endPlan() {}, abandon() {}, selected: () => null, actions: () => [] });
     for (const q of ['.screen-primary > .station-forecast', '.screen-rail > .station-forecast--rail']) {
       expect(station.querySelector(q)!.textContent).toBe('Incoming: fault, severity 1');
     }
-    renderStation(station, { ...base, forecast: null }, { select() {}, act() {}, endPlan() {}, selected: () => null, actions: () => [] });
+    renderStation(station, { ...base, forecast: null }, { select() {}, act() {}, endPlan() {}, abandon() {}, selected: () => null, actions: () => [] });
     expect(station.querySelector('.station-forecast')).toBeNull();
   });
 
@@ -184,7 +184,7 @@ describe('station rail', () => {
     state.slots[1]!.health = 60; // solar array damaged (needs no crew)
     state.slots[2]!.health = 40; // life support damaged and without its crew member
     state.crew[0]!.slot = 3; // greenhouse staffed and healthy
-    renderStation(station, buildStationModel(state, STATION_CONTENT), { select() {}, act() {}, endPlan() {}, selected: () => null, actions: () => [] });
+    renderStation(station, buildStationModel(state, STATION_CONTENT), { select() {}, act() {}, endPlan() {}, abandon() {}, selected: () => null, actions: () => [] });
     const mark = (slot: number) => cells(station)[slot]!.querySelector('.cell-mark');
     expect(mark(0)!.textContent).toBe('×');
     expect(mark(1)!.textContent).toBe('!');
@@ -254,4 +254,148 @@ describe('strings', () => {
       expect(text).toContain(t('station.order.endPlan'));
     });
   }
+});
+
+const press = (el: Element) => (el as HTMLElement).click();
+const railOrder = (host: HTMLElement, type: string) => host.querySelector<HTMLButtonElement>(`.screen-rail .station-order[data-key*='"${type}"']:not([aria-disabled="true"])`)!;
+
+describe('event response group', () => {
+  for (const lang of ['en', 'es'] as const) {
+    it(`is headed by the event and its severity, states the default and never offers ignore (${lang})`, () => {
+      setLang(lang);
+      const { controller, station } = mount();
+      controller.start();
+      const state = createStation('seed-1', 'campaign', STATION_CONTENT);
+      const r = buildStationModel(state, STATION_CONTENT).response!;
+      const heading = t('station.response.heading', { event: r.event.name, n: r.event.severity });
+      expect(heading).toContain(r.event.name);
+      const group = station.querySelector<HTMLElement>('.station-response')!;
+      expect(group.getAttribute('aria-label')).toBe(heading);
+      expect(group.querySelector('h3')!.textContent).toBe(heading);
+      expect(group.textContent).toContain(t('station.response.default', { name: r.defaultOutcome! }));
+      const ids = [...group.querySelectorAll<HTMLElement>('button[data-key]')].map((b) => JSON.parse(b.dataset.key!).responseId);
+      expect(ids.length).toBeGreaterThan(0);
+      expect(ids).not.toContain('ignore');
+    });
+  }
+
+  it('keeps the heading and names the choice once a response is given', () => {
+    const { controller, station } = mount();
+    controller.start();
+    press(station.querySelector('.station-response button[data-key]:not([aria-disabled="true"])')!);
+    const group = station.querySelector<HTMLElement>('.station-response')!;
+    expect(group.querySelector('h3')!.textContent).toMatch(/\(severity \d\)/);
+    expect(group.textContent).toContain('Response chosen:');
+    expect(group.textContent).not.toContain('If you do nothing');
+  });
+});
+
+describe('rail order', () => {
+  it('lists the selected slot orders before the response and the station-wide ones', () => {
+    const { controller, station } = mount();
+    controller.start();
+    controller.select(2);
+    const at = (q: string) => [...station.querySelectorAll('.screen-rail *')].indexOf(station.querySelector(`.screen-rail ${q}`)!);
+    expect(at('.station-slot-orders')).toBeGreaterThan(0);
+    expect(at('.station-slot-orders')).toBeLessThan(at('.station-hint'));
+    expect(at('.station-hint')).toBeLessThan(at('.station-response'));
+    expect(at('.station-response')).toBeLessThan(at('.station-global-orders'));
+  });
+});
+
+describe('onboarding and honesty', () => {
+  it('shows the assign hint on a new campaign until someone is assigned', () => {
+    const { controller, station } = mount();
+    controller.start();
+    expect(station.querySelector('.screen-rail .station-hint')!.textContent).toBe(t('station.hint.assign'));
+    controller.select(2);
+    press(railOrder(station, 'assign'));
+    expect(station.querySelector('.station-hint')).toBeNull();
+  });
+
+  it('says in the details that an unstaffed module is not producing, and explains the marks', () => {
+    const { controller, station } = mount();
+    controller.start();
+    controller.select(2);
+    const detail = () => station.querySelector('.station-detail')!.textContent;
+    expect(detail()).toContain(t('station.detail.idle'));
+    expect(detail()).toContain(t('station.detail.legend'));
+    expect(t('station.detail.legend')).toContain('○');
+    controller.select(0);
+    expect(detail()).not.toContain(t('station.detail.idle'));
+    expect(detail()).toContain(t('station.detail.legend'));
+  });
+});
+
+describe('abandon campaign', () => {
+  it('asks first with the focus on keeping, and keeping or Escape changes nothing', () => {
+    const { controller, station } = mount();
+    controller.start();
+    controller.select(2);
+    press(railOrder(station, 'assign'));
+    const spy = vi.spyOn(controller, 'newCampaign');
+    const abandon = () => station.querySelector<HTMLButtonElement>('.screen-rail [data-action="abandon"]')!;
+    expect(abandon()).toBe(station.querySelector('.screen-rail')!.lastElementChild!.querySelector('button'));
+    abandon().click();
+    const no = station.querySelector<HTMLButtonElement>('[data-action="abandon-no"]')!;
+    expect(document.activeElement).toBe(no);
+    no.click();
+    expect(document.activeElement).toBe(abandon());
+    abandon().click();
+    key(document.activeElement!, 'Escape');
+    expect(document.activeElement).toBe(abandon());
+    // Escape closed the question only: the selection stays.
+    expect(controller.selected()).toBe(2);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('starts a new campaign on yes', () => {
+    const { controller, station } = mount();
+    controller.start();
+    controller.select(2);
+    press(railOrder(station, 'assign'));
+    expect(station.textContent).toContain(t('station.orders', { n: 3 }));
+    press(station.querySelector('[data-action="abandon"]')!);
+    press(station.querySelector('[data-action="abandon-yes"]')!);
+    expect(station.textContent).toContain(t('station.orders', { n: 4 }));
+    expect(controller.selected()).toBeNull();
+    expect(station.querySelector('[data-action="abandon-yes"]')).toBeNull();
+  });
+});
+
+describe('focus after the rail changes', () => {
+  it('Escape from a slot order returns to the cell that was selected', () => {
+    const { controller, station } = mount();
+    controller.start();
+    cells(station)[2]!.focus();
+    key(cells(station)[2]!, 'Enter');
+    const order = railOrder(station, 'assign');
+    order.focus();
+    key(order, 'Escape');
+    expect(controller.selected()).toBeNull();
+    expect(document.activeElement).toBe(cells(station)[2]);
+    expect(cells(station).filter((c) => c.tabIndex === 0)).toEqual([cells(station)[2]]);
+  });
+
+  it('Escape from a station order also returns to the selected cell', () => {
+    const { controller, station } = mount();
+    controller.start();
+    controller.select(3);
+    const recruit = station.querySelector<HTMLButtonElement>(`.screen-rail [data-key*='"recruit"']`)!;
+    recruit.focus();
+    key(recruit, 'Escape');
+    expect(document.activeElement).toBe(cells(station)[3]);
+  });
+
+  it('an accepted order whose button disappears leaves the focus on the grid tab stop, not on cell 0', () => {
+    const { controller, station } = mount();
+    controller.start();
+    cells(station)[3]!.focus();
+    key(cells(station)[3]!, 'Enter');
+    key(cells(station)[3]!.ownerDocument.activeElement!, 'Escape');
+    const response = station.querySelector<HTMLButtonElement>('.station-response button[data-key]:not([aria-disabled="true"])')!;
+    response.focus();
+    response.click();
+    expect(document.activeElement).toBe(cells(station)[3]);
+  });
 });
