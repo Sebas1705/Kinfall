@@ -26,7 +26,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(
  */
 export function confirmInline(
   trigger: HTMLButtonElement,
-  opts: { question: string; yes: string; no: string; yesAction: string; noAction: string; onYes: () => void },
+  opts: { question: string; yes: string; no: string; yesAction: string; noAction: string; onYes: (e: Event) => void },
 ): void {
   const yes = el('button', { type: 'button', class: 'danger', 'data-action': opts.yesAction }, opts.yes);
   const no = el('button', { type: 'button', class: 'secondary', 'data-action': opts.noAction }, opts.no);

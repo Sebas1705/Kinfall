@@ -20,7 +20,7 @@ The web station (branch `feat/station-web`, [how it works](station.md)) was test
 4. **Compact cell and small text:** the compact bars, cells and report ticks are set at 0.68rem (about 10.9 px at 100% text), a deliberate trade to fit a phone. Check on a real phone, in both orientations, that they are readable at arm's length at 100% and 130%. Also judge whether the marks (`x` offline, `!` damaged, hollow circle short of crew; legend in **Details**) are understandable, and how long Spanish names break ("Invernadero").
 5. **Screen reader** (TalkBack on Android, VoiceOver on an iPhone): the name of a slot with a module carries its level, health (or offline) and crew; a refused order is read with its reason and an accepted one with the orders left (check that the move of focus does not cut it off); the report is read once, after the ticks.
 6. **Portrait phone:** select a slot and check that its orders show under the grid without hunting for them, with the browser bars showing too (under 600 px of window height the rail goes back to its small capped box).
-7. **Abandon campaign** (end of the rail): keeping is the default; yes starts a new campaign.
+7. **Abandon campaign** (end of the rail): keeping is the default; yes starts a new campaign. A quick double tap on **Abandon campaign** must leave the campaign as it was.
 8. **Save:** reload during the plan (same state) and during the report (next shift); close the browser and reopen; **Games** and back; then open Kinfall and check its save is untouched.
 9. **Reduced motion** (system setting): the report appears at once.
 10. **Other browsers:** repeat a shift in Firefox and Safari.

@@ -36,7 +36,7 @@ The daily scenario (the core has it, the web does not start it), share codes, re
 
 ## Starting over
 
-**Abandon campaign**, at the end of the plan's rail, asks first (the focus starts on **Keep playing**) and then replaces the saved campaign with a new one. A new campaign also starts from the end screen (**New run**), or after discarding a damaged save.
+**Abandon campaign**, at the end of the plan's rail, asks first (the focus starts on **Keep playing**) and then replaces the saved campaign with a new one. A double tap or double click cannot confirm it: the question's **Abandon** button opens away from the spot that was activated, and for the first half second, or as the second click of a double click, it does nothing. A new campaign also starts from the end screen (**New run**), or after discarding a damaged save.
 
 ## Screens (web)
 
@@ -89,7 +89,7 @@ Roomier windows keep the full cell face. An Android client shares these budgets 
 | Measure | Size | Budget |
 |---|---|---|
 | Initial load | 38,298 | 38,300 |
-| Station chunk, lazy | 22,349 | 22,450 |
+| Station chunk, lazy | 22,570 | 22,650 |
 
 The S2 plan allowed the initial load to grow by 150 bytes over 0.4.0 (37,768). It grew by 530, so the allowance is exceeded: the two Station taglines, the race-safe loader with its two strings and the new entry points pass it on their own. The final review accepted that and lowered the budget to 38,300; `check-size.mjs` prints the growth and enforces only the budgets. `registerStrings` lives in its own module (`platform/registerStrings.ts`) so that it ships with the station chunk.
 

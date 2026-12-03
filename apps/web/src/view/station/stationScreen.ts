@@ -34,6 +34,43 @@ let nextId = 0;
 const REPEAT_GUARD_MS = 400;
 const lastActs = new WeakMap<HTMLElement, { key: string; at: number }>();
 const sheets = new WeakMap<HTMLElement, SheetHandle>();
+/** The abandon question ignores its yes this long: a second tap or a held key is not an answer to it. */
+const ARM_MS = 500;
+
+/**
+ * Asks before dropping the campaign. The question takes the place of its trigger, so a double tap or double click
+ * must not reach the destructive button: it opens away from the spot that was activated, and it only answers to a
+ * single activation made once the question has been up for a moment.
+ */
+function askAbandon(trigger: HTMLButtonElement, onYes: () => void): void {
+  const spot = trigger.getBoundingClientRect();
+  const rail = trigger.closest('.screen-rail')!;
+  const at = performance.now();
+  confirmInline(trigger, {
+    question: t('station.abandonAsk'),
+    yes: t('station.abandonYes'),
+    no: t('station.abandonNo'),
+    yesAction: 'abandon-yes',
+    noAction: 'abandon-no',
+    onYes: (e) => {
+      if (performance.now() - at >= ARM_MS && (e as MouseEvent).detail < 2) onYes();
+    },
+  });
+  // Where the question lands depends on how the rail is anchored (scrolled to its end, centred or from the top).
+  // Its buttons are stacked with at least the trigger's height between them, so in one of the two orders the
+  // destructive one is clear of that spot.
+  const yes = rail.querySelector<HTMLElement>('[data-action="abandon-yes"]')!;
+  const no = rail.querySelector<HTMLElement>('[data-action="abandon-no"]')!;
+  const row = yes.parentElement!;
+  row.style.rowGap = `${spot.height + 8}px`;
+  for (const order of [[yes, no], [no, yes]]) {
+    row.append(...order);
+    rail.scrollTop = rail.scrollHeight;
+    no.focus();
+    const r = yes.getBoundingClientRect();
+    if (r.top >= spot.bottom || r.bottom <= spot.top) return;
+  }
+}
 
 const moduleName = (id: string): string => t(`station.module.${id}.name` as StationStringKey);
 
@@ -315,16 +352,7 @@ export function renderStation(host: HTMLElement, model: StationModel, h: Station
   };
 
   const abandon = el('button', { type: 'button', class: 'secondary station-order', 'data-action': 'abandon', 'data-key': 'abandon' }, t('station.abandon'));
-  abandon.addEventListener('click', () =>
-    confirmInline(abandon, {
-      question: t('station.abandonAsk'),
-      yes: t('station.abandonYes'),
-      no: t('station.abandonNo'),
-      yesAction: 'abandon-yes',
-      noAction: 'abandon-no',
-      onYes: () => h.abandon(),
-    }),
-  );
+  abandon.addEventListener('click', () => askAbandon(abandon, () => h.abandon()));
 
   const rail = el(
     'div',

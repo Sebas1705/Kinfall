@@ -201,6 +201,42 @@ for (const fixture of ['fresh', 'late'] as const) {
   }
 }
 
+// Whatever the window, the destructive button never opens where "Abandon campaign" was (a second tap lands there).
+const PHONE_AND_DESKTOP = [
+  [320, 640], [360, 480], [360, 640], [360, 740], [390, 844], [412, 915], [480, 800], [520, 700], [600, 900],
+  [768, 1024], [800, 1280], [640, 300], [640, 360], [914, 412], [1280, 800], [1920, 1080],
+] as const;
+for (const lang of ['en', 'es'] as const) {
+  for (const size of [100, 130]) {
+    test(`station ${lang} text ${size}%: the yes of the abandon question opens clear of its trigger`, async ({ page }, info) => {
+      test.skip(info.project.name !== 'chromium', 'sets its own windows');
+      test.setTimeout(180_000);
+      const bad: string[] = [];
+      for (const fixture of ['fresh', 'late'] as const) {
+        await prepare(page, fixture, 'station', lang, size);
+        for (const selected of [false, true]) {
+          if (selected) await page.locator('#screen-station [data-slot="2"]').click();
+          for (const [width, height] of PHONE_AND_DESKTOP) {
+            await resize(page, width, height);
+            const trigger = page.locator('#screen-station [data-action="abandon"]');
+            await trigger.scrollIntoViewIfNeeded();
+            const spot = (await trigger.boundingBox())!;
+            await trigger.click();
+            const yes = (await page.locator('[data-action="abandon-yes"]').boundingBox())!;
+            const clear = yes.y >= spot.y + spot.height || yes.y + yes.height <= spot.y || yes.x >= spot.x + spot.width || yes.x + yes.width <= spot.x;
+            const where = `${fixture}${selected ? ' selected' : ''} ${width}x${height}`;
+            if (!clear) bad.push(`${where}: yes ${Math.round(yes.y)}+${Math.round(yes.height)} over trigger ${Math.round(spot.y)}+${Math.round(spot.height)}`);
+            await expect(page.locator('[data-action="abandon-no"]'), where).toBeFocused();
+            await expect(page.locator('[data-action="abandon-no"]'), where).toBeInViewport({ ratio: 0.99 });
+            await page.locator('[data-action="abandon-no"]').click();
+          }
+        }
+      }
+      expect(bad).toEqual([]);
+    });
+  }
+}
+
 // With a slot selected the rail also holds its line and its orders: the plan still fits.
 for (const lang of ['en', 'es'] as const) {
   for (const size of [100, 130]) {

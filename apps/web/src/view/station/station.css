@@ -361,6 +361,15 @@
   min-height: 44px;
 }
 
+/* The abandon question stacks its buttons (stationScreen.ts picks their order). */
+.station-abandon .button-row {
+  flex-direction: column;
+}
+
+.station-abandon .danger {
+  min-height: 44px;
+}
+
 .app[data-orientation='portrait'][data-mode='console'] #screen-station .screen-rail {
   max-height: max(6.5rem, 16dvh);
   overflow-y: auto;

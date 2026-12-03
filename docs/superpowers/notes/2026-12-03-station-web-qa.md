@@ -61,7 +61,7 @@ After the final whole-branch review (range ending at `854c4e0`), these were fixe
 - Accepted orders are announced with the orders left.
 - A crew module with nobody assigned says it is not producing (slot name and details); the details sheet has a legend for the marks; the first plan of a campaign hints at assigning crew.
 - The greenhouse and workshop descriptions claim only what the rules do.
-- **Abandon campaign**, with a confirmation whose default is to keep playing.
+- **Abandon campaign**, with a confirmation whose default is to keep playing. A re-review found that a double tap confirmed it; the yes now opens away from the activated spot and ignores the first half second and the later clicks of a double click.
 - Portrait phones and tall portrait windows: the rail takes the height the plan leaves; the selected slot's orders come first.
 - Escape from the rail returns the focus to the selected slot; an order whose button disappears leaves the focus on the grid's tab stop.
 - **Play** shows a progress cursor and dims while the chunk loads.
@@ -80,9 +80,14 @@ After the final whole-branch review (range ending at `854c4e0`), these were fixe
 
 The new fit proofs cover the abandon question and a selected unstaffed module (es/en, text 100% and 130%), the portrait phone rail, and wide, tall and short portrait windows (also at 80% text). Station and shift keep `MIN_BUDGET` 276 landscape and 492 portrait.
 
+### After the abandon double-activation fix
+
+`npx vitest run`: 82 files, 1462 tests passed. Typecheck and build clean. `npm run size`: initial load 38,297 of 38,300, station chunk 22,570 of 22,650. Station and hub Playwright specs on all four projects: 291 passed, 405 skipped, 0 failed; Kinfall's abandon tests in `run.spec.ts` (`chromium`): 3 passed. New proofs: a double activation and a second tap after a pause keep a changed save (360x640 and 1280x800), and the yes opens clear of its trigger in 16 windows (es/en, text 100% and 130%). Mobile was not touched or rerun.
+
 ## Known limitations
 
-- The initial web load is 530 bytes over 0.4.0 (38,298 against 37,768). The plan allowed 150: the allowance is **exceeded**, and the final review accepted it. `BUDGET` is 38,300; a different zlib or a different content hash moves the figure by a few bytes. The station chunk is 22,349 of 22,450.
+- The initial web load is 529 bytes over 0.4.0 (38,297 against 37,768). The plan allowed 150: the allowance is **exceeded**, and the final review accepted it. `BUDGET` is 38,300; a different zlib or a different content hash moves the figure by a few bytes. The station chunk is 22,570 of 22,650.
+- Kinfall's own **Abandon run** confirmation (map sheet and battle footer) still opens its yes partly over the button that opened it (17% to 55% of it, depending on the window), and has no arming delay. It was measured, not changed.
 - At phone sizes the grid cell shows only the name and a mark; level, health and crew are in the **Details** sheet and the accessible name. The legend is in **Details** only. Locked and offline cells both use an `x`. The compact text is small (0.68rem) and has not been judged on a real phone.
 - At text 150% on a phone the screens use the scrolling fallback; no whole grid cell is visible above the pinned rail without scrolling.
 - Portrait windows that are neither a phone (480 px wide or less and 600 px tall or more) nor 800 px tall keep the rail capped at `max(6.5rem, 16dvh)`.

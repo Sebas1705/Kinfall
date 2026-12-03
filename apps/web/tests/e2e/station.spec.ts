@@ -183,12 +183,56 @@ test('station: abandoning the campaign asks first, keeping is the default', asyn
   await expect(abandon).toBeFocused();
   expect(await saved(page)).toBe(before);
   await page.keyboard.press('Enter');
+  await page.waitForTimeout(ARMED); // a yes right after the question opens is ignored
   await page.locator('[data-action="abandon-yes"]').click();
   await expect(heading(page)).toBeFocused();
   await expect(ordersLeft(page)).toHaveText('Orders left: 4');
   await expect(page.locator('#screen-station [role="gridcell"]', { hasText: 'Docking bay' })).toHaveCount(0);
   expect(await saved(page)).not.toBe(before);
 });
+
+/** Past the delay during which the abandon question ignores its yes. */
+const ARMED = 700;
+
+// A double tap or double click on "Abandon campaign" must never confirm it. The campaign has an order given, so a
+// replaced save differs from the kept one.
+for (const [width, height] of [[360, 640], [1280, 800]] as const) {
+  test(`station: a double activation of Abandon campaign keeps the save at ${width}x${height}`, async ({ page, hasTouch }) => {
+    await page.setViewportSize({ width, height });
+    await openStation(page);
+    await buildDockingByKeyboard(page);
+    const before = await saved(page);
+    const abandon = page.locator('#screen-station [data-action="abandon"]');
+    const yes = page.locator('[data-action="abandon-yes"]');
+    const tap = (x: number, y: number) => (hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+    for (const across of [0.08, 0.4, 0.75]) {
+      for (const gap of ['double', 'slow'] as const) {
+        const where = `${gap} at ${across}`;
+        await abandon.scrollIntoViewIfNeeded();
+        const box = (await abandon.boundingBox())!;
+        const x = box.x + box.width * across;
+        const y = box.y + box.height / 2;
+        if (gap === 'double' && !hasTouch) await page.mouse.dblclick(x, y);
+        else {
+          await tap(x, y);
+          if (gap === 'slow') await page.waitForTimeout(ARMED);
+          await tap(x, y);
+        }
+        expect(await saved(page), where).toBe(before);
+        const no = page.locator('[data-action="abandon-no"]');
+        if (await no.isVisible()) await no.press('Enter');
+        await expect(abandon, where).toBeVisible();
+        await expect(yes, where).toHaveCount(0);
+      }
+    }
+    // A deliberate yes, given after reading the question, still abandons.
+    await abandon.click();
+    await page.waitForTimeout(ARMED);
+    await yes.click();
+    await expect(ordersLeft(page)).toHaveText('Orders left: 4');
+    expect(await saved(page)).not.toBe(before);
+  });
+}
 
 test('station: a new player is told to assign crew, ignore is not an order and Escape returns to the slot', async ({ page }) => {
   // A seeded plan with an announced event (a random campaign may open with none).

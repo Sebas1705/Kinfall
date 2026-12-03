@@ -33,7 +33,9 @@ const MAX_GROWTH = 150;
 // variant included), rounded up with a short headroom. From 21_366: registerStrings moving in from the initial load
 // (+130, to 21_496) and the final review's features (+853: the named event and its default, accepted-order
 // announcements, the unstaffed note, legend and hint, abandon with confirm, rail focus, the portrait rail CSS; es+en).
-const STATION_BUDGET = 22_450;
+// Then 22_570 (+221): the abandon question guarded against a double activation (arming delay, stacked buttons ordered
+// away from the spot that was activated).
+const STATION_BUDGET = 22_650;
 const ART_BUDGET = 60_000;
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const indexPath = join(dist, 'index.html');

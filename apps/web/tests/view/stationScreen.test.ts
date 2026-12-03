@@ -349,17 +349,60 @@ describe('abandon campaign', () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it('starts a new campaign on yes', () => {
+  /** Opens the question on a campaign with one order given, under a fake clock. */
+  function ask() {
+    vi.useFakeTimers({ toFake: ['performance'] });
     const { controller, station } = mount();
     controller.start();
     controller.select(2);
     press(railOrder(station, 'assign'));
     expect(station.textContent).toContain(t('station.orders', { n: 3 }));
+    const spy = vi.spyOn(controller, 'newCampaign');
     press(station.querySelector('[data-action="abandon"]')!);
-    press(station.querySelector('[data-action="abandon-yes"]')!);
+    const yes = () => station.querySelector<HTMLButtonElement>('[data-action="abandon-yes"]')!;
+    const click = (detail: number) => yes().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }));
+    return { controller, station, spy, yes, click };
+  }
+  afterEach(() => vi.useRealTimers());
+
+  it('starts a new campaign on a yes given after the question has settled', () => {
+    const { controller, station, spy, yes, click } = ask();
+    vi.advanceTimersByTime(600);
+    click(1);
+    expect(spy).toHaveBeenCalledTimes(1);
     expect(station.textContent).toContain(t('station.orders', { n: 4 }));
     expect(controller.selected()).toBeNull();
-    expect(station.querySelector('[data-action="abandon-yes"]')).toBeNull();
+    expect(yes()).toBeNull();
+  });
+
+  it('ignores a yes right after the question opens, and keeps the question open', () => {
+    const { station, spy, yes, click } = ask();
+    click(1);
+    vi.advanceTimersByTime(300);
+    click(0); // a held or repeated key
+    expect(spy).not.toHaveBeenCalled();
+    expect(yes()).not.toBeNull();
+    expect(station.textContent).toContain(t('station.orders', { n: 3 }));
+    vi.advanceTimersByTime(300);
+    click(0); // a deliberate Enter or Space
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores the later clicks of a double or triple click, however late they come', () => {
+    const { spy, click } = ask();
+    vi.advanceTimersByTime(600);
+    click(2);
+    click(3);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('arms again each time the question is reopened', () => {
+    const { station, spy, click } = ask();
+    vi.advanceTimersByTime(600);
+    press(station.querySelector('[data-action="abandon-no"]')!);
+    press(station.querySelector('[data-action="abandon"]')!);
+    click(1);
+    expect(spy).not.toHaveBeenCalled();
   });
 });
 
