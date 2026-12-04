@@ -16,7 +16,7 @@ import { createRunSession } from '../src/run/session';
 import { closeTitleOptions, openDevTools, openTitleOptions, playFromHub } from '../test-support/devTools';
 import { firstNode, makeSession, memoryStorage, RUN_KEY, STARTER, type MemoryStorage } from '../test-support/runFixtures';
 import { makeStationSession, STATION_KEY, stationStorage } from '../test-support/stationFixtures';
-import type { StationSession } from '../src/station/session';
+import { ORDER_GUARD_MS, type StationSession } from '../src/station/session';
 import { answerLater } from '../test-utils/answerLater';
 
 /** A slot of the plan with a module built in it (so it has orders). */
@@ -318,10 +318,13 @@ describe('the station from the hub', () => {
   it('re-entering the station draws and speaks nothing of the previous visit before the slot is read again', async () => {
     const user = userEvent.setup();
     const reads = heldReads(stationStore);
-    const station = makeStationSession(reads);
+    const clock = { now: 0 };
+    const station = makeStationSession(reads, clock);
     await render(<AppShell session={makeSession(storage)} station={station} />);
     await openStation(user);
-    // A selection and an order: the plan has a selected cell and a line in its live message.
+    // A selection and an order (past the guard the plan's arrival started): the plan has a selected cell and a line
+    // in its live message.
+    clock.now += ORDER_GUARD_MS;
     await act(async () => station.select(builtSlot(station)));
     const order = station.getSnapshot().actions.find((a) => a.enabled);
     if (order) await act(async () => station.act(order));
