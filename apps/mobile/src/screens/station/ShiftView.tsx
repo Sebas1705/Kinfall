@@ -1,7 +1,7 @@
 // The shift report in the console layout (screen id `shift`), drawn from the session's snapshot (core's ShiftModel).
 // HUD: "Shift N report" (focused on arrival) and Settings, which also holds Games (back to the hub; re-opening
 // shows the next plan). Primary: the six ticks in two columns of three, appearing one every TICK_MS; while they do
-// the list is marked busy and says nothing. Rail: Continue pinned, then the summary (resource changes, the event and
+// the list says nothing (it is not marked busy: Android would keep saying "busy" once it is done). Rail: Continue pinned, then the summary (resource changes, the event and
 // how it went, the offline modules, the crew lost, the next forecast), scrolling inside the rail in the console.
 //
 // Continue (and Android back, unless a sheet is open) shows the rest at once during the animation and moves to the
@@ -93,10 +93,11 @@ function TickBox({ tick, fixedHeight }: { tick: Tick; fixedHeight: number | null
 }
 
 /** The six ticks in two columns, filled column by column; a tick not shown yet keeps its room. */
-function Ticks({ ticks, shown, complete, fixedHeight }: { ticks: Tick[]; shown: number; complete: boolean; fixedHeight: number | null }) {
+function Ticks({ ticks, shown, fixedHeight }: { ticks: Tick[]; shown: number; fixedHeight: number | null }) {
   const columns = Array.from({ length: TICK_COLUMNS }, (_, c) => ticks.slice(c * TICK_ROWS, (c + 1) * TICK_ROWS).map((tk, r) => [tk, c * TICK_ROWS + r] as const));
   return (
-    <View style={[styles.columns, fixedHeight !== null ? styles.fill : null]} accessibilityState={{ busy: !complete }} testID="station-ticks">
+    // No busy state: React Native's Android view manager never takes "busy" out of the description again.
+    <View style={[styles.columns, fixedHeight !== null ? styles.fill : null]} testID="station-ticks">
       {columns.map((col, c) => (
         <View key={c} style={styles.column}>
           {col.map(([tk, i]) =>
@@ -240,7 +241,7 @@ export function ShiftView({ onExit }: { onExit: () => void }) {
   if (!model) return null;
 
   const fixedHeight = consoleMode ? tickHeight(scale) : null;
-  const ticks = <Ticks ticks={model.ticks} shown={shown} complete={complete} fixedHeight={fixedHeight} />;
+  const ticks = <Ticks ticks={model.ticks} shown={shown} fixedHeight={fixedHeight} />;
   const main = consoleMode ? (
     <View style={styles.fill}>
       <ScrollView style={styles.fill} contentContainerStyle={[styles.main, styles.grow, { minHeight: ticksNeed(scale) }]} testID="station-shift-primary-scroll">

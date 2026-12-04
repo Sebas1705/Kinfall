@@ -110,7 +110,9 @@ describe('station shift report', () => {
     expect(screen.getByTestId('station-shift')).toBeTruthy();
     expect(screen.getByTestId('station-heading')).toHaveTextContent(t('station.report.title', { n: model.shift }));
     expect(ticksShown()).toBe(0);
-    expect(screen.getByTestId('station-ticks').props.accessibilityState).toMatchObject({ busy: true });
+    // No busy state on the ticks, ever: React Native's Android view manager adds "busy" to the content description
+    // and never takes it out once busy turns false (seen on the emulator: the finished report's ticks still said "busy").
+    expect(screen.getByTestId('station-ticks').props.accessibilityState?.busy).toBeUndefined();
     for (let n = 1; n <= 6; n++) {
       await advance(TICK_MS - 1);
       expect(ticksShown()).toBe(n - 1);
@@ -123,7 +125,7 @@ describe('station shift report', () => {
     }
     expect(summary()).toBeTruthy();
     expect(summary()!.props.accessibilityLabel).toBe(summaryText(model));
-    expect(screen.getByTestId('station-ticks').props.accessibilityState).toMatchObject({ busy: false });
+    expect(screen.getByTestId('station-ticks').props.accessibilityState?.busy).toBeUndefined();
     // Nothing more happens by itself.
     await advance(10 * TICK_MS);
     expect(session.getSnapshot().view).toBe('shift');
@@ -168,7 +170,7 @@ describe('station shift report', () => {
     const { session } = await renderReport();
     expect(ticksShown()).toBe(6);
     expect(summary()).toBeTruthy();
-    expect(screen.getByTestId('station-ticks').props.accessibilityState).toMatchObject({ busy: false });
+    expect(screen.getByTestId('station-ticks').props.accessibilityState?.busy).toBeUndefined();
     // Continue still waits for the arm, then moves on in one press.
     await press();
     expect(session.getSnapshot().view).toBe('shift');
