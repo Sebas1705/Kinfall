@@ -9,7 +9,7 @@
 // testIDs follow the index of the order in the snapshot's `actions`.
 import type { SlotAction, StationModel } from '@kinfall/core/models/station';
 import { t } from '@kinfall/core/platform/i18n';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
 import { useAnnounce } from '../../platform/announce';
@@ -42,6 +42,10 @@ export interface OrderRailProps {
   actions: SlotAction[];
   selected: number | null;
   announcement: { n: number; text: string } | null;
+  /** True while a sheet hides the plan from screen readers: the message line waits (see useWhenReadable). */
+  covered: boolean;
+  /** Ref of Build here, which gets the focus back when the build sheet it opened closes unbuilt. */
+  buildRef?: Ref<ComponentRef<typeof View>>;
   /** Console layout: the pinned part keeps its planned size and the list scrolls inside the rail. */
   fixed: boolean;
   scale: number;
@@ -56,10 +60,35 @@ export interface OrderRailProps {
  */
 const spoken = new WeakSet<object>();
 
+/** How long after a sheet closes the message line takes a new message. */
+export const ANNOUNCE_SETTLE_MS = 500;
+
+/**
+ * The announcement to draw. Android speaks a live region when its content changes while it is in the accessibility
+ * tree, so while a sheet covers the plan, and until ANNOUNCE_SETTLE_MS after it closed, the line keeps what it had:
+ * the order that closed the sheet (a build) is then a change of a readable line, made after the focus has moved back.
+ * An emptied line is applied at once (removing text says nothing).
+ */
+function useWhenReadable(announcement: OrderRailProps['announcement'], covered: boolean): OrderRailProps['announcement'] {
+  const [settled, setSettled] = useState(!covered);
+  useEffect(() => {
+    if (covered) {
+      setSettled(false);
+      return undefined;
+    }
+    const timer = setTimeout(() => setSettled(true), ANNOUNCE_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [covered]);
+  const drawn = useRef(announcement);
+  if ((!covered && settled) || announcement === null) drawn.current = announcement;
+  return drawn.current;
+}
+
 /** The latest announcement as a polite live region (a new `n` re-mounts the text, so a repeat is read again). */
-function Message({ announcement, fixed, scale }: { announcement: OrderRailProps['announcement']; fixed: boolean; scale: number }) {
+function Message({ announcement, covered, fixed, scale }: { announcement: OrderRailProps['announcement']; covered: boolean; fixed: boolean; scale: number }) {
   const theme = useTheme();
   const text = announcement?.text ?? '';
+  const drawn = useWhenReadable(announcement, covered);
   // iOS has no live regions: each announcement is spoken once.
   useAnnounce(announcement && !spoken.has(announcement) ? announcement.n : null, text);
   useEffect(() => {
@@ -71,9 +100,9 @@ function Message({ announcement, fixed, scale }: { announcement: OrderRailProps[
       accessibilityLiveRegion="polite"
       testID="station-message"
     >
-      {announcement ? (
-        <AppText key={announcement.n} style={[styles.messageText, { color: theme.text }]} {...fitText(fixed, MESSAGE_LINES, MESSAGE_MIN_SCALE)}>
-          {text}
+      {drawn ? (
+        <AppText key={drawn.n} style={[styles.messageText, { color: theme.text }]} {...fitText(fixed, MESSAGE_LINES, MESSAGE_MIN_SCALE)}>
+          {drawn.text}
         </AppText>
       ) : null}
     </View>
@@ -123,7 +152,7 @@ function Group({ title, children, testID }: { title: string; children: ReactNode
   );
 }
 
-export function OrderRail({ model, actions, selected, announcement, fixed, scale, onAct, onEndPlan, onBuild }: OrderRailProps) {
+export function OrderRail({ model, actions, selected, announcement, covered, buildRef, fixed, scale, onAct, onEndPlan, onBuild }: OrderRailProps) {
   const theme = useTheme();
   const list = useRef<ScrollViewInstance>(null);
   // A new selection shows its orders from the top.
@@ -154,7 +183,7 @@ export function OrderRail({ model, actions, selected, announcement, fixed, scale
           {cell.label}
         </AppText>
       ) : null}
-      {cell?.state === 'empty' ? <Button label={t('station.build.open')} onPress={() => onBuild(cell.slot)} testID="station-build-open" /> : null}
+      {cell?.state === 'empty' ? <Button ref={buildRef} label={t('station.build.open')} onPress={() => onBuild(cell.slot)} testID="station-build-open" /> : null}
       {slotOrders.length > 0 ? (
         <Group title={t('station.actions.slot')} testID="station-slot-orders">
           {slotOrders.map(item)}
@@ -184,7 +213,7 @@ export function OrderRail({ model, actions, selected, announcement, fixed, scale
       <AppText style={[styles.ordersLeft, { color: theme.text }]} {...fitText(fixed, 1, ORDERS_MIN_SCALE)} testID="station-orders-left">
         {t('station.orders', { n: model.orders })}
       </AppText>
-      <Message announcement={announcement} fixed={fixed} scale={scale} />
+      <Message announcement={announcement} covered={covered} fixed={fixed} scale={scale} />
       <Button
         label={t('station.order.endPlan')}
         onPress={onEndPlan}

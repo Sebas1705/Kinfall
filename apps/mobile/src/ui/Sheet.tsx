@@ -35,6 +35,8 @@ export interface SheetProps {
   onClose: () => void;
   title: string;
   children: ReactNode;
+  /** Pinned under the scrolling body, over Close (the build sheet's live line). */
+  footer?: ReactNode;
   /** Only used to read the orientation from the layout contract; 'battle' when omitted. */
   screen?: ScreenId;
   /** The control that opened the sheet; it gets the focus back on close. */
@@ -57,7 +59,7 @@ function focusOn(target: unknown): void {
   if (target) AccessibilityInfo.sendAccessibilityEvent(target as never, 'focus');
 }
 
-export function Sheet({ visible, onClose, title, children, screen = 'battle', openerRef, testID = 'sheet' }: SheetProps) {
+export function Sheet({ visible, onClose, title, children, footer, screen = 'battle', openerRef, testID = 'sheet' }: SheetProps) {
   useLang();
   const theme = useTheme();
   const { orientation } = useLayoutSpec(screen);
@@ -145,6 +147,7 @@ export function Sheet({ visible, onClose, title, children, screen = 'battle', op
         <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} testID={`${testID}-body`}>
           {children}
         </ScrollView>
+        {footer}
         <Button label={t('sheet.close')} onPress={onClose} testID={`${testID}-close`} style={styles.close} />
       </Animated.View>
     </View>

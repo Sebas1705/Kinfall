@@ -188,6 +188,8 @@ export function PlanView({ onExit, onBuild, sheet }: PlanViewProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const detailsRef = useRef<ViewRef>(null);
   const titleRef = useRef<ComponentRef<typeof AppText>>(null);
+  const cellRef = useRef<ViewRef>(null);
+  const buildRef = useRef<ViewRef>(null);
   const onExitRef = useRef(onExit);
   onExitRef.current = onExit;
   const confirmingRef = useRef(confirming);
@@ -230,7 +232,8 @@ export function PlanView({ onExit, onBuild, sheet }: PlanViewProps) {
   // Closing the sheet (Close, back, a tap outside) with the question open drops it.
   const settings = useSettingsSheet({ extra, onClose: () => setConfirming(false) });
   closeSettings.current = settings.close;
-  const backdrop = useSheetBackdropProps(settings.visible || detailsOpen || (sheet?.visible ?? false));
+  const covered = settings.visible || detailsOpen || (sheet?.visible ?? false);
+  const backdrop = useSheetBackdropProps(covered);
 
   // Android back (an open sheet handles it first, with its own handler).
   useEffect(() => {
@@ -248,13 +251,32 @@ export function PlanView({ onExit, onBuild, sheet }: PlanViewProps) {
     if (snapshot.arrival > 0 && titleRef.current) AccessibilityInfo.sendAccessibilityEvent(titleRef.current, 'focus');
   }, [snapshot.arrival]);
 
+  // The route's sheet opens from a cell or from Build here. When it closes with a slot still selected, the focus goes
+  // back there (to the cell once the slot is built, as Build here is gone). A new campaign selects nothing.
+  const fromBuildHere = useRef(false);
+  const sheetWasVisible = useRef(false);
+  const sheetVisible = sheet?.visible ?? false;
+  useEffect(() => {
+    const closed = sheetWasVisible.current && !sheetVisible;
+    sheetWasVisible.current = sheetVisible;
+    if (!closed || session.getSnapshot().selected === null) return;
+    const target = (fromBuildHere.current ? buildRef.current : null) ?? cellRef.current;
+    if (target) AccessibilityInfo.sendAccessibilityEvent(target, 'focus');
+  }, [sheetVisible, session]);
+
   const model = snapshot.station;
   if (!model) return null;
   const selected = snapshot.selected;
 
   const pick = (slot: number) => {
     session.select(slot);
-    if (session.getSnapshot().station?.slots[slot]?.state === 'empty') onBuild(slot);
+    if (session.getSnapshot().station?.slots[slot]?.state !== 'empty') return;
+    fromBuildHere.current = false;
+    onBuild(slot);
+  };
+  const buildHere = (slot: number) => {
+    fromBuildHere.current = true;
+    onBuild(slot);
   };
 
   const forecastText = model.forecast?.text ?? '';
@@ -269,7 +291,7 @@ export function PlanView({ onExit, onBuild, sheet }: PlanViewProps) {
     <View style={[styles.main, consoleMode ? styles.fill : null]}>
       <Bars resources={model.resources} landscape={landscape} fixed={consoleMode} />
       {forecastLine}
-      <SlotGrid slots={model.slots} selected={selected} onPress={pick} fixed={consoleMode} cellMinHeight={consoleMode ? cellMinHeight(scale) : TOUCH_MIN} />
+      <SlotGrid slots={model.slots} selected={selected} selectedRef={cellRef} onPress={pick} fixed={consoleMode} cellMinHeight={consoleMode ? cellMinHeight(scale) : TOUCH_MIN} />
     </View>
   );
   const main = consoleMode ? (
@@ -316,11 +338,13 @@ export function PlanView({ onExit, onBuild, sheet }: PlanViewProps) {
       actions={snapshot.actions}
       selected={selected}
       announcement={snapshot.announcement}
+      covered={covered}
+      buildRef={buildRef}
       fixed={consoleMode}
       scale={scale}
       onAct={(a) => session.act(a)}
       onEndPlan={() => session.endPlan()}
-      onBuild={onBuild}
+      onBuild={buildHere}
     />
   );
 

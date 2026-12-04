@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from '@jest/globals';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import type { SlotAction } from '@kinfall/core/models/station';
 import { setLang } from '@kinfall/core/platform/i18n';
 import { deserializeStation, serializeStation } from '@kinfall/core/station/codec';
@@ -363,6 +363,20 @@ describe('station session: the announcement', () => {
     if (!a) throw new Error('nothing announced');
     return a.n;
   }
+
+  it('clearAnnouncement empties the line once; the next number still grows', async () => {
+    const clock = { now: 0 };
+    const session = makeStationSession(stationStorage('fresh'), clock);
+    await session.open();
+    const last = announceOne(session, clock);
+    const listener = jest.fn();
+    session.subscribe(listener);
+    session.clearAnnouncement();
+    expect(session.getSnapshot().announcement).toBeNull();
+    session.clearAnnouncement();
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(announceOne(session, clock)).toBeGreaterThan(last);
+  });
 
   it('is cleared by a new campaign, a discard, a language refresh, a new shift, the next plan and a re-open; its number keeps growing', async () => {
     const clock = { now: 0 };

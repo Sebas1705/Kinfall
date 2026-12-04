@@ -11,6 +11,7 @@ import { softBreaks } from '@kinfall/core/models/softBreaks';
 import type { SlotCell } from '@kinfall/core/models/station';
 import { t } from '@kinfall/core/platform/i18n';
 import type { StationStringKey } from '@kinfall/core/platform/strings.station';
+import type { ComponentRef, Ref } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '../../theme';
@@ -38,14 +39,16 @@ interface CellProps {
   onPress: (slot: number) => void;
   fixed: boolean;
   minHeight: number;
+  ref?: Ref<ComponentRef<typeof View>>;
 }
 
-function Cell({ cell, selected, onPress, fixed, minHeight }: CellProps) {
+function Cell({ cell, selected, onPress, fixed, minHeight, ref }: CellProps) {
   const theme = useTheme();
   const locked = cell.state === 'locked';
   const mark = cellMark(cell);
   return (
     <FramePressable
+      ref={ref}
       onPress={() => onPress(cell.slot)}
       disabled={locked}
       kind={selected ? 'plate' : 'button'}
@@ -98,9 +101,11 @@ export interface SlotGridProps {
   fixed: boolean;
   /** Least height of a cell (planMetrics.cellMinHeight in the console, 48 dp in the fallback). */
   cellMinHeight: number;
+  /** Ref of the selected cell, which gets the focus back when the build sheet closes. */
+  selectedRef?: Ref<ComponentRef<typeof View>>;
 }
 
-export function SlotGrid({ slots, selected, onPress, fixed, cellMinHeight }: SlotGridProps) {
+export function SlotGrid({ slots, selected, onPress, fixed, cellMinHeight, selectedRef }: SlotGridProps) {
   const rows: SlotCell[][] = [];
   for (let r = 0; r < GRID_ROWS; r++) rows.push(slots.slice(r * GRID_COLUMNS, (r + 1) * GRID_COLUMNS));
   return (
@@ -108,7 +113,7 @@ export function SlotGrid({ slots, selected, onPress, fixed, cellMinHeight }: Slo
       {rows.map((row, r) => (
         <View key={r} style={[styles.row, fixed ? styles.rowFill : null, { minHeight: cellMinHeight }]}>
           {row.map((c) => (
-            <Cell key={c.slot} cell={c} selected={selected === c.slot} onPress={onPress} fixed={fixed} minHeight={cellMinHeight} />
+            <Cell key={c.slot} ref={selected === c.slot ? selectedRef : undefined} cell={c} selected={selected === c.slot} onPress={onPress} fixed={fixed} minHeight={cellMinHeight} />
           ))}
         </View>
       ))}

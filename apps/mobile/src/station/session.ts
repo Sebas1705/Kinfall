@@ -60,6 +60,8 @@ export interface StationSession {
   /** Re-labels the visible screen after a language change; view, selection and arrival stay. */
   refresh(): void;
   dismissSaveWarning(): void;
+  /** Empties the message line (for a message already delivered elsewhere: a reason said in the build sheet). */
+  clearAnnouncement(): void;
   /** Resolves once the latest open has finished and every queued write has landed. */
   whenIdle(): Promise<void>;
 }
@@ -279,6 +281,9 @@ export function createStationSession(deps: StationSessionDeps): StationSession {
     },
     dismissSaveWarning() {
       if (snap.saveWarning !== null) set({ saveWarning: null });
+    },
+    clearAnnouncement() {
+      if (snap.announcement !== null) set({ announcement: null });
     },
     async whenIdle() {
       // An open or a write started while waiting extends the wait: stop when nothing new appeared.

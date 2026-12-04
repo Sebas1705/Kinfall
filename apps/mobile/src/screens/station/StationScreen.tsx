@@ -1,14 +1,16 @@
 // The Station route: opens the station session's save slot on mount (which waits for the writes of an earlier
 // visit, then resumes the campaign, starts one or reports a corrupt save) and draws the view of its snapshot:
-// loading, the plan or the corrupt save. A language change re-labels the visible screen through the session
-// (`refresh`: the view, the selection and the focus stay). Each view handles Android back itself; while nothing
-// is drawn yet, back leaves.
-import { useEffect, useRef } from 'react';
+// loading, the plan or the corrupt save. It also holds the build sheet over the plan, which closes by itself when
+// the plan it was opened on is gone (another screen, a new campaign, a reopened slot). A language change re-labels
+// the visible screen through the session (`refresh`: the view, the selection and the focus stay). Each view handles
+// Android back itself; while nothing is drawn yet, back leaves.
+import { useEffect, useRef, useState } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
 
 import { useLang } from '../../platform/LangContext';
 import { useStationSession } from '../../station/useStationSession';
 import { useTheme } from '../../theme';
+import { BuildSheet } from './BuildSheet';
 import { CorruptView } from './CorruptView';
 import { PlanView } from './PlanView';
 
@@ -36,7 +38,17 @@ export function StationScreen({ onExit }: StationScreenProps) {
     session.refresh();
   }, [lang, session]);
 
-  const { view } = snapshot;
+  const { view, arrival, selected } = snapshot;
+
+  // The slot being built in, and the arrival it was asked on: another screen or campaign is another arrival.
+  const [building, setBuilding] = useState<{ slot: number; arrival: number } | null>(null);
+  const buildSlot = building && view === 'station' && building.arrival === arrival && building.slot === selected ? building.slot : null;
+  // A closed-by-itself request is dropped, so it can never come back.
+  useEffect(() => {
+    if (building && buildSlot === null) setBuilding(null);
+  }, [building, buildSlot]);
+  const openBuild = (slot: number) => setBuilding({ slot, arrival: session.getSnapshot().arrival });
+
   const drawsOwnBack = view === 'station' || view === 'corrupt';
   useEffect(() => {
     if (drawsOwnBack) return undefined;
@@ -49,8 +61,8 @@ export function StationScreen({ onExit }: StationScreenProps) {
 
   let body;
   if (view === 'station') {
-    // The build picker opens through onBuild and is drawn through PlanView's `sheet` (a sibling of its Screen).
-    body = <PlanView onExit={onExit} onBuild={() => {}} />;
+    const sheet = { visible: buildSlot !== null, node: <BuildSheet slot={buildSlot} onClose={() => setBuilding(null)} /> };
+    body = <PlanView onExit={onExit} onBuild={openBuild} sheet={sheet} />;
   } else if (view === 'corrupt') {
     body = <CorruptView onExit={onExit} />;
   } else {
