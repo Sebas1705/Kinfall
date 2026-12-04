@@ -4,7 +4,7 @@ import { setLang, t } from '@kinfall/core/platform/i18n';
 import { buildStationModel } from '@kinfall/core/models/station';
 import { STATION_CONTENT } from '@kinfall/core/station/content';
 import { createStation } from '@kinfall/core/station/state';
-import { renderStation, softBreaks } from '../../src/view/station/stationScreen';
+import { renderStation } from '../../src/view/station/stationScreen';
 import { mount } from './stationHarness';
 
 const cells = (host: HTMLElement) => [...host.querySelectorAll<HTMLElement>('[role="gridcell"]')];
@@ -83,14 +83,6 @@ describe('station grid', () => {
 });
 
 describe('station cell names', () => {
-  it('long words get one soft hyphen at a syllable-like place; short words are left alone', () => {
-    expect(softBreaks('Invernadero')).toBe('Inverna­dero');
-    expect(softBreaks('Greenhouse')).toBe('Green­house');
-    expect(softBreaks('bloqueado')).toBe('blo­queado');
-    expect(softBreaks('Life support')).toBe('Life support');
-    expect(softBreaks('Hábitat')).toBe('Hábitat');
-  });
-
   it('the cell keeps the plain name in its aria-label and the full name in its text', () => {
     const { controller, station } = mount();
     controller.start();

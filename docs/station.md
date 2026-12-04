@@ -77,8 +77,8 @@ Roomier windows keep the full cell face. An Android client shares these budgets 
 
 | Path | Contents |
 |---|---|
-| `packages/core/src/station/` | State, content, orders, shift resolution, events, score, codec, bots |
-| `packages/core/src/models/station.ts`, `stationController.ts` | Screen view-models and the controller, platform-neutral, for web and a future Android client |
+| `packages/core/src/station/` | State, content, orders, shift resolution, events, score, codec, bots, worst-case fit fixtures (`fixtures.ts`) |
+| `packages/core/src/models/station.ts`, `stationController.ts`, `softBreaks.ts` | Screen view-models, the controller and the soft hyphenation of cell names, platform-neutral, for web and a future Android client |
 | `packages/core/src/platform/stationStorage.ts`, `strings.station.ts`, `registerStrings.ts` | Save slot; Spanish and English strings, registered at run time |
 | `apps/web/src/view/station/` | `stationPage.ts` (entry), the station and shift screens, the build sheet, `station.css` |
 
@@ -88,8 +88,8 @@ Roomier windows keep the full cell face. An Android client shares these budgets 
 
 | Measure | Size | Budget |
 |---|---|---|
-| Initial load | 38,436 | 38,440 |
-| Station chunk, lazy | 22,540 | 22,650 |
+| Initial load | 38,437 | 38,440 |
+| Station chunk, lazy | 22,544 | 22,650 |
 
 The S2 plan allowed the initial load to grow by 150 bytes over 0.4.0 (37,768). It grew by 530 with the Station entry, so the allowance is exceeded: the two Station taglines, the race-safe loader with its two strings and the new entry points pass it on their own. The final review accepted that and lowered the budget to 38,300. The shared guard of the inline confirmation against a double activation, used by every game, then added 138 bytes (668 over 0.4.0) and raised the budget to 38,440; `check-size.mjs` prints the growth and enforces only the budgets. `registerStrings` lives in its own module (`platform/registerStrings.ts`) so that it ships with the station chunk.
 
@@ -101,4 +101,4 @@ The S2 plan allowed the initial load to grow by 150 bytes over 0.4.0 (37,768). I
 ## Tests
 
 - Core: Vitest under `packages/core/tests` (rules, golden runs, view-models, controller, storage, strings, layout).
-- Web: Vitest in `apps/web/tests/view`; Playwright in `apps/web/tests/e2e`: `station.spec.ts` (flows), `station-fit.spec.ts` (worst-case saves from `station-fixtures.ts` against the budgets), `station-layout.spec.ts`, `station-a11y.spec.ts` (axe, focus, announcements) and `hub.spec.ts`.
+- Web: Vitest in `apps/web/tests/view`; Playwright in `apps/web/tests/e2e`: `station.spec.ts` (flows), `station-fit.spec.ts` (worst-case saves from `packages/core/src/station/fixtures.ts`, seeded by `station-fixtures.ts`, against the budgets), `station-layout.spec.ts`, `station-a11y.spec.ts` (axe, focus, announcements) and `hub.spec.ts`.
