@@ -1,19 +1,20 @@
 // The game hub in the console layout (no page scroll): the heading and one 48 dp radio card per
-// registered game in the primary region (a playable game shows its tagline, a game that is not playable
-// yet shows the "Coming soon" badge, wears a muted text and is disabled for screen readers while staying
-// pressable), and Play for the focused game in the rail (a band in portrait). A press on a game that is
-// not playable yet focuses it and announces `hub.soonAnnounce` (a polite live region, plus an explicit
-// announcement on iOS) instead of playing. The last game played is read on mount from AsyncStorage
-// (platform/lastGame): Kinfall is focused from the first frame, so it never flickers. Mirrors the web
-// hub (apps/web/src/view/screens/hub.ts). Sizes are in hubMetrics, which the fit tests prove.
-import type { GameDef, GameId } from '@kinfall/core/games/registry';
+// registered game in the primary region (its name; a game that is not playable yet adds the "Coming soon"
+// badge, wears a muted text and is disabled for screen readers while staying pressable), and in the rail
+// (a band in portrait) the focused game's tagline over Play. The tagline is the second half of the card's
+// accessible name, so the rail's copy is hidden from screen readers. A press on a game that is not playable
+// yet focuses it and announces `hub.soonAnnounce` (a polite live region, plus an explicit announcement on
+// iOS) instead of playing. The last game played is read on mount from AsyncStorage (platform/lastGame):
+// the first playable game (Kinfall) is focused from the first frame, and the stored one replaces it once
+// read. Mirrors the web hub (apps/web/src/view/screens/hub.ts). Sizes are in hubMetrics, which the fit
+// tests prove.
+import { GAMES, findGame, initialFocus, type GameDef, type GameId } from '@kinfall/core/games/registry';
 import { effectiveTextScale } from '@kinfall/core/layout/spec';
 import { t } from '@kinfall/core/platform/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useAnnounce } from '../platform/announce';
-import { GAMES, findGame, initialFocus } from '../platform/games';
 import { readLastGame, writeLastGame } from '../platform/lastGame';
 import { useLang } from '../platform/LangContext';
 import { useTextSize } from '../platform/textSizeSetting';
@@ -37,14 +38,16 @@ import {
   MAIN_GAP,
   MAIN_PAD,
   NAME_SIZE,
+  RAIL_GAP,
   RAIL_PAD,
   TAGLINE_MIN_SCALE,
   TAGLINE_SIZE,
   buttonHeight,
   cardHeight,
   headingHeight,
+  railTaglineLines,
   showHeading,
-  taglineLines,
+  taglineHeight,
 } from './hubMetrics';
 
 export interface HubScreenProps {
@@ -59,7 +62,7 @@ interface Soon {
   id: GameId;
 }
 
-function GameCard({ game, checked, onSelect, scale, fixed, lines }: { game: GameDef; checked: boolean; onSelect: () => void; scale: number; fixed: boolean; lines: number }) {
+function GameCard({ game, checked, onSelect, scale, fixed }: { game: GameDef; checked: boolean; onSelect: () => void; scale: number; fixed: boolean }) {
   const theme = useTheme();
   const soon = game.status === 'soon';
   const name = t(game.nameKey);
@@ -74,13 +77,13 @@ function GameCard({ game, checked, onSelect, scale, fixed, lines }: { game: Game
       accessibilityState={{ checked, disabled: soon }}
       accessibilityLabel={soon ? `${name}, ${t('hub.soon')}` : `${name}. ${tagline}`}
       testID={`game-${game.id}`}
-      style={[styles.card, fixed ? { height: cardHeight(scale, game.status, lines) } : { minHeight: cardHeight(scale, game.status, lines) }]}
+      style={[styles.card, fixed ? { height: cardHeight(scale, game.status) } : { minHeight: cardHeight(scale, game.status) }]}
       padX={2}
       padY={0}
     >
       {({ textColor }) => (
-        <View style={soon ? styles.cardRow : styles.cardBody}>
-          <AppText style={[styles.name, soon ? styles.shrink : null, { color: soon && !checked ? theme.muted : textColor }]} {...fitText(fixed, 1, 0.7)}>
+        <View style={styles.cardRow}>
+          <AppText style={[styles.name, styles.shrink, { color: soon && !checked ? theme.muted : textColor }]} {...fitText(fixed, 1, 0.7)}>
             {checked ? '● ' : '○ '}
             {name}
           </AppText>
@@ -90,11 +93,7 @@ function GameCard({ game, checked, onSelect, scale, fixed, lines }: { game: Game
                 {t('hub.soon')}
               </AppText>
             </View>
-          ) : (
-            <AppText style={[styles.tagline, { color: textColor }]} {...fitText(fixed, lines, TAGLINE_MIN_SCALE)}>
-              {tagline}
-            </AppText>
-          )}
+          ) : null}
         </View>
       )}
     </FramePressable>
@@ -170,10 +169,11 @@ export function HubScreen({ onPlay }: HubScreenProps) {
     onPlay(game.id);
   };
 
-  // Lines of a playable tagline: what its text needs in this width (at most TAGLINE_LINES_MAX).
-  const lines = Math.max(...GAMES.filter((g) => g.status === 'playable').map((g) => taglineLines(t(g.taglineKey), spec.regions.primary.width, scale)));
+  // Lines the rail keeps for the tagline: what the longest one needs in its width (at most TAGLINE_LINES_MAX).
+  const railWidth = landscape ? spec.regions.actions.width : spec.regions.content.width;
+  const lines = railTaglineLines((g) => t(g.taglineKey), railWidth, scale);
 
-  const heading = !consoleMode || showHeading(spec.regions.primary.height, scale, landscape, lines);
+  const heading = !consoleMode || showHeading(spec.regions.primary.height, scale, landscape);
 
   const main = (
     // In landscape the announcement floats over the bottom of this region: its line is reserved.
@@ -190,7 +190,7 @@ export function HubScreen({ onPlay }: HubScreenProps) {
       ) : null}
       <View style={styles.list} accessibilityRole="radiogroup" accessibilityLabel={t('hub.games')} testID="hub-games">
         {GAMES.map((game) => (
-          <GameCard key={game.id} game={game} checked={game.id === focused} onSelect={() => select(game)} scale={scale} fixed={consoleMode} lines={lines} />
+          <GameCard key={game.id} game={game} checked={game.id === focused} onSelect={() => select(game)} scale={scale} fixed={consoleMode} />
         ))}
       </View>
     </View>
@@ -198,6 +198,17 @@ export function HubScreen({ onPlay }: HubScreenProps) {
 
   const actions = (
     <View style={styles.rail} testID="hub-actions">
+      {/* The focused game's tagline; screen readers hear it in the card's name. */}
+      <View
+        style={consoleMode ? { height: taglineHeight(scale, lines) } : null}
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
+        testID="hub-tagline"
+      >
+        <AppText style={[styles.tagline, { color: theme.text }]} {...fitText(consoleMode, lines, TAGLINE_MIN_SCALE)} testID="hub-tagline-text">
+          {t(findGame(focused).taglineKey)}
+        </AppText>
+      </View>
       <Button
         label={t('hub.play')}
         variant="primary"
@@ -234,14 +245,13 @@ const styles = StyleSheet.create({
   heading: { fontSize: HEADING_SIZE, fontWeight: '700' },
   list: { gap: MAIN_GAP },
   card: { alignItems: 'flex-start', justifyContent: 'center', overflow: 'hidden' },
-  cardBody: { gap: 2, alignSelf: 'stretch' },
   cardRow: { flexDirection: 'row', alignItems: 'center', gap: CARD_GAP, alignSelf: 'stretch' },
   shrink: { flexShrink: 1, minWidth: 0 },
   name: { fontSize: NAME_SIZE, fontWeight: '700' },
   tagline: { fontSize: TAGLINE_SIZE },
   badge: { borderWidth: 1, borderRadius: 999, paddingHorizontal: BADGE_PAD_X / 2 - 1, paddingVertical: BADGE_CHROME / 2 - 1 },
   badgeText: { fontSize: BADGE_SIZE },
-  rail: { padding: RAIL_PAD },
+  rail: { padding: RAIL_PAD, gap: RAIL_GAP },
   message: { paddingHorizontal: 4 },
   messageText: { fontSize: MESSAGE_SIZE },
 });

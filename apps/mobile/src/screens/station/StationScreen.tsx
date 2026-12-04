@@ -1,5 +1,6 @@
 // The Station route: opens the station session's save slot on mount (which waits for the writes of an earlier
-// visit, then resumes the campaign, starts one or reports a corrupt save) and draws the view of its snapshot:
+// visit, then resumes the campaign, starts one or reports a corrupt save; until that open has begun it draws
+// loading, never the snapshot an earlier visit left) and draws the view of its snapshot:
 // loading, the plan, the shift report, the end of the campaign or the corrupt save. It also holds the build sheet
 // over the plan, which closes by itself when the plan it was opened on is gone (another screen, a new campaign, a
 // reopened slot). A language change re-labels the visible screen through the session (`refresh`: the view, the
@@ -29,8 +30,12 @@ export function StationScreen({ onExit }: StationScreenProps) {
   const onExitRef = useRef(onExit);
   onExitRef.current = onExit;
 
+  // The session outlives the route: until this visit's open has begun (it turns the view to loading at once),
+  // what an earlier visit left there is never drawn, focused or spoken.
+  const [opened, setOpened] = useState(false);
   useEffect(() => {
     void session.open();
+    setOpened(true);
   }, [session]);
 
   // Only a change of language re-labels (not the first render).
@@ -41,7 +46,8 @@ export function StationScreen({ onExit }: StationScreenProps) {
     session.refresh();
   }, [lang, session]);
 
-  const { view, arrival, selected } = snapshot;
+  const { arrival, selected } = snapshot;
+  const view = opened ? snapshot.view : 'loading';
 
   // The slot being built in, and the arrival it was asked on: another screen or campaign is another arrival.
   const [building, setBuilding] = useState<{ slot: number; arrival: number } | null>(null);

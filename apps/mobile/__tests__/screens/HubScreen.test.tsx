@@ -14,6 +14,10 @@ function radios() {
 function checked(): Array<boolean | undefined> {
   return radios().map((r) => r.props.accessibilityState?.checked);
 }
+const tagline = () => screen.getByTestId('hub-tagline-text', { includeHiddenElements: true });
+
+const KINFALL_EN = 'A creature roguelike: build a team and survive the run.';
+const STATION_EN = 'Run a space station: keep the power on, the air breathable and the crew alive.';
 
 beforeEach(async () => {
   setLang('en');
@@ -25,12 +29,32 @@ describe('hub screen', () => {
     await render(<HubScreen onPlay={jest.fn()} />);
     expect(screen.getByTestId('hub-games').props).toMatchObject({ accessibilityRole: 'radiogroup', accessibilityLabel: 'Games' });
     expect(radios().map((r) => r.props.testID)).toEqual(['game-kinfall', 'game-simulator', 'game-survival']);
-    expect(screen.getByRole('radio', { name: /^Kinfall\. A creature roguelike/ })).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Simulator, Coming soon' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: `Kinfall. ${KINFALL_EN}` })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: `Station. ${STATION_EN}` })).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Survival, Coming soon' })).toBeTruthy();
     expect(screen.getByText('Choose a game')).toBeTruthy();
-    expect(screen.getAllByText('Coming soon')).toHaveLength(2);
+    expect(screen.getAllByText('Coming soon')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy();
+  });
+
+  it('the station is playable: enabled for screen readers, no badge', async () => {
+    await render(<HubScreen onPlay={jest.fn()} />);
+    const station = screen.getByTestId('game-simulator');
+    expect(station.props.accessibilityState).toMatchObject({ disabled: false, checked: false });
+    expect(within(station).queryByText('Coming soon')).toBeNull();
+  });
+
+  it('shows the focused game tagline over Play, hidden from screen readers (the card name says it)', async () => {
+    const user = userEvent.setup();
+    await render(<HubScreen onPlay={jest.fn()} />);
+    expect(tagline()).toHaveTextContent(KINFALL_EN);
+    const box = screen.getByTestId('hub-tagline', { includeHiddenElements: true });
+    expect(box.props).toMatchObject({ importantForAccessibility: 'no-hide-descendants', accessibilityElementsHidden: true });
+    expect(within(screen.getByTestId('hub-actions')).getByTestId('hub-play')).toBeTruthy();
+    await user.press(screen.getByTestId('game-simulator'));
+    expect(tagline()).toHaveTextContent(STATION_EN);
+    await user.press(screen.getByTestId('game-survival'));
+    expect(tagline()).toHaveTextContent('Coming soon.');
   });
 
   it('focuses Kinfall at once (no flicker), and only Kinfall is checked', async () => {
@@ -41,7 +65,15 @@ describe('hub screen', () => {
     expect(checked()).toEqual([true, false, false]);
   });
 
-  it.each(['simulator', 'survival', 'garbage', ''])('focuses Kinfall for the stored value "%s"', async (stored) => {
+  it('focuses the station when it was the game played last', async () => {
+    await AsyncStorage.setItem(LAST_GAME_KEY, 'simulator');
+    await render(<HubScreen onPlay={jest.fn()} />);
+    await act(async () => {});
+    expect(checked()).toEqual([false, true, false]);
+    expect(tagline()).toHaveTextContent(STATION_EN);
+  });
+
+  it.each(['survival', 'garbage', ''])('focuses Kinfall for the stored value "%s"', async (stored) => {
     await AsyncStorage.setItem(LAST_GAME_KEY, stored);
     await render(<HubScreen onPlay={jest.fn()} />);
     await act(async () => {});
@@ -66,9 +98,22 @@ describe('hub screen', () => {
     await waitFor(async () => expect(await AsyncStorage.getItem(LAST_GAME_KEY)).toBe('kinfall'));
   });
 
+  it('Play with the station focused calls onPlay("simulator") and stores it', async () => {
+    const user = userEvent.setup();
+    const onPlay = jest.fn();
+    await render(<HubScreen onPlay={onPlay} />);
+    await user.press(screen.getByTestId('game-simulator'));
+    expect(onPlay).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('hub-soon-text')).toBeNull();
+    await user.press(screen.getByTestId('hub-play'));
+    expect(onPlay.mock.calls).toEqual([['simulator']]);
+    await waitFor(async () => expect(await AsyncStorage.getItem(LAST_GAME_KEY)).toBe('simulator'));
+  });
+
   it('plays even when the storage rejects the write', async () => {
     const user = userEvent.setup();
-    jest.spyOn(AsyncStorage, 'setItem').mockRejectedValue(new Error('full'));
+    // Once: the storage mock is a jest.fn that restoreAllMocks does not reset.
+    jest.spyOn(AsyncStorage, 'setItem').mockRejectedValueOnce(new Error('full'));
     const onPlay = jest.fn();
     await render(<HubScreen onPlay={onPlay} />);
     await user.press(screen.getByTestId('hub-play'));
@@ -89,21 +134,18 @@ describe('hub screen', () => {
     const user = userEvent.setup();
     const onPlay = jest.fn();
     await render(<HubScreen onPlay={onPlay} />);
-    expect(screen.getByTestId('game-simulator').props.accessibilityState).toMatchObject({ disabled: true, checked: false });
+    expect(screen.getByTestId('game-survival').props.accessibilityState).toMatchObject({ disabled: true, checked: false });
     expect(screen.getByTestId('game-kinfall').props.accessibilityState).toMatchObject({ disabled: false, checked: true });
 
-    await user.press(screen.getByTestId('game-simulator'));
-    expect(checked()).toEqual([false, true, false]);
-    expect(screen.getByTestId('hub-soon-text')).toHaveTextContent('Simulator is coming soon.');
+    await user.press(screen.getByTestId('game-survival'));
+    expect(checked()).toEqual([false, false, true]);
+    expect(screen.getByTestId('hub-soon-text')).toHaveTextContent('Survival is coming soon.');
 
     // Play with a soon game focused announces too, and never plays.
     await user.press(screen.getByTestId('hub-play'));
     expect(onPlay).not.toHaveBeenCalled();
     expect(await AsyncStorage.getItem(LAST_GAME_KEY)).toBeNull();
-
-    await user.press(screen.getByTestId('game-survival'));
     expect(screen.getByTestId('hub-soon-text')).toHaveTextContent('Survival is coming soon.');
-    expect(onPlay).not.toHaveBeenCalled();
   });
 
   it('puts the announcement in a polite live region, and on iOS announces it explicitly once per press', async () => {
@@ -115,22 +157,25 @@ describe('hub screen', () => {
     try {
       await render(<HubScreen onPlay={jest.fn()} />);
       expect(screen.getByTestId('hub-soon').props.accessibilityLiveRegion).toBe('polite');
-      await user.press(screen.getByTestId('game-simulator'));
-      expect(announce).toHaveBeenCalledWith('Simulator is coming soon.');
-      await user.press(screen.getByTestId('game-simulator'));
-      expect(announce.mock.calls).toEqual([['Simulator is coming soon.'], ['Simulator is coming soon.']]);
+      await user.press(screen.getByTestId('game-survival'));
+      expect(announce).toHaveBeenCalledWith('Survival is coming soon.');
+      await user.press(screen.getByTestId('game-survival'));
+      expect(announce.mock.calls).toEqual([['Survival is coming soon.'], ['Survival is coming soon.']]);
     } finally {
       Platform.OS = original;
       jest.restoreAllMocks();
     }
   });
 
-  it('moving back to Kinfall clears the announcement and Play works again', async () => {
+  it('moving to a playable game clears the announcement and Play works again', async () => {
     const user = userEvent.setup();
     const onPlay = jest.fn();
     await render(<HubScreen onPlay={onPlay} />);
-    await user.press(screen.getByTestId('game-simulator'));
+    await user.press(screen.getByTestId('game-survival'));
     expect(screen.queryByTestId('hub-soon-text')).not.toBeNull();
+    await user.press(screen.getByTestId('game-simulator'));
+    expect(screen.queryByTestId('hub-soon-text')).toBeNull();
+    await user.press(screen.getByTestId('game-survival'));
     await user.press(screen.getByTestId('game-kinfall'));
     expect(screen.queryByTestId('hub-soon-text')).toBeNull();
     await user.press(screen.getByTestId('hub-play'));
@@ -138,6 +183,7 @@ describe('hub screen', () => {
   });
 
   it('a card pressed before the stored game was read keeps the focus it was given', async () => {
+    await AsyncStorage.setItem(LAST_GAME_KEY, 'simulator');
     const user = userEvent.setup();
     await render(<HubScreen onPlay={jest.fn()} />);
     await user.press(screen.getByTestId('game-survival'));
@@ -145,14 +191,14 @@ describe('hub screen', () => {
     expect(checked()).toEqual([false, false, true]);
   });
 
-  it('follows the language: labels, badges and the announcement change, the selection stays', async () => {
+  it('follows the language: labels, badges, the tagline and the announcement change, the selection stays', async () => {
     const user = userEvent.setup();
     const view = await render(
       <LangContext.Provider value="en">
         <HubScreen onPlay={jest.fn()} />
       </LangContext.Provider>,
     );
-    await user.press(screen.getByTestId('game-simulator'));
+    await user.press(screen.getByTestId('game-survival'));
     setLang('es');
     await view.rerender(
       <LangContext.Provider value="es">
@@ -161,11 +207,14 @@ describe('hub screen', () => {
     );
     expect(screen.getByText('Elige un juego')).toBeTruthy();
     expect(screen.getByTestId('hub-games').props.accessibilityLabel).toBe('Juegos');
-    expect(screen.getByRole('radio', { name: 'Simulador, Próximamente' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /^Estación\. Dirige una estación espacial/ })).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Supervivencia, Próximamente' })).toBeTruthy();
     expect(screen.getByRole('radio', { name: /^Kinfall\. Un roguelike de criaturas/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Jugar' })).toBeTruthy();
-    expect(checked()).toEqual([false, true, false]);
-    expect(screen.getByTestId('hub-soon-text')).toHaveTextContent('Simulador llegará pronto.');
+    expect(checked()).toEqual([false, false, true]);
+    expect(screen.getByTestId('hub-soon-text')).toHaveTextContent('Supervivencia llegará pronto.');
+    expect(tagline()).toHaveTextContent('Próximamente.');
+    await user.press(screen.getByTestId('game-simulator'));
+    expect(tagline()).toHaveTextContent(/^Dirige una estación espacial/);
   });
 });
