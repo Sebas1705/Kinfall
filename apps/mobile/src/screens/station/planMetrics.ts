@@ -161,6 +161,12 @@ export const END_MIN_SCALE = 0.7;
 /** Button's frame and padding: 4 cells and 8 dp each side, 3 and 4 cells plus 4 dp above and below. */
 export const END_FRAME_X = 2 * (4 * FRAME_CELL_MAX + 8);
 export const END_FRAME_Y = 7 * FRAME_CELL_MAX + 2 * 4;
+/**
+ * End shift does nothing for this long after a plan arrives (opened, after a report, a new campaign): the second tap of
+ * a double tap on Continue or New run may land on it, above all in the fallback, where footers differ in height.
+ * Redraws of the same plan do not start the wait again.
+ */
+export const END_SHIFT_ARM_MS = 400;
 /** The scrolling list under the pinned part keeps at least this much height. */
 export const RAIL_LIST_MIN = 96;
 /** The order list: a button's label and a disabled order's reason. */
@@ -222,8 +228,9 @@ export function resultNeed(scale: number, titled: boolean): number {
 }
 
 /**
- * Height of New run and of Games: a button, and never less than the report's Continue (End shift's plate), so the
- * second tap of a double tap on Continue can only land on New run, which waits (END_ARM_MS), never on Games.
+ * Height of New run and of Games: a button, and never less than the report's Continue (End shift's plate), so that
+ * where report and end screen are both consoles Continue's place is New run's. Elsewhere positions promise nothing:
+ * both buttons wait END_ARM_MS after the screen arrives, and End shift waits END_SHIFT_ARM_MS after New run.
  */
 export function resultButtonHeight(scale: number): number {
   return Math.max(buttonHeight(scale), endShiftHeight(scale));

@@ -11,6 +11,9 @@
 // row of the grid stays reachable. In the fallback (200% text, small windows) the Screen scrolls the primary
 // region itself and pins the rail.
 //
+// End shift waits END_SHIFT_ARM_MS after a plan arrives (see planMetrics): a press carried over from the screen
+// before never ends a shift. The wait belongs to the arrival, so redraws and a layout flip do not start it again.
+//
 // Android back: closes an open sheet (the sheet's own handler), then drops the abandon question, then the
 // selection, then leaves (`onExit`; the save stays). It never asks to abandon.
 import { effectiveTextScale } from '@kinfall/core/layout/spec';
@@ -44,6 +47,7 @@ import {
   BAR_MIN_SCALE,
   BAR_SIZE,
   BAR_TRACK,
+  END_SHIFT_ARM_MS,
   FORECAST_MIN_SCALE,
   FORECAST_SIZE,
   INFO_LINES,
@@ -251,6 +255,16 @@ export function PlanView({ onExit, onBuild, sheet }: PlanViewProps) {
     if (snapshot.arrival > 0 && titleRef.current) AccessibilityInfo.sendAccessibilityEvent(titleRef.current, 'focus');
   }, [snapshot.arrival]);
 
+  /** The arrival whose wait is over: End shift works only on that one. */
+  const endShiftArrival = useRef<number | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => (endShiftArrival.current = snapshot.arrival), END_SHIFT_ARM_MS);
+    return () => clearTimeout(timer);
+  }, [snapshot.arrival]);
+  const endShift = () => {
+    if (endShiftArrival.current === session.getSnapshot().arrival) session.endPlan();
+  };
+
   // The route's sheet opens from a cell or from Build here. When it closes with a slot still selected, the focus goes
   // back there (to the cell once the slot is built, as Build here is gone). A new campaign selects nothing.
   const fromBuildHere = useRef(false);
@@ -343,7 +357,7 @@ export function PlanView({ onExit, onBuild, sheet }: PlanViewProps) {
       fixed={consoleMode}
       scale={scale}
       onAct={(a) => session.act(a)}
-      onEndPlan={() => session.endPlan()}
+      onEndPlan={endShift}
       onBuild={buildHere}
     />
   );

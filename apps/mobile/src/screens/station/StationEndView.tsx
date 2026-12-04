@@ -5,10 +5,11 @@
 // campaign over this one; nothing to confirm, the run is over) and Games (back to the hub; the save keeps this end,
 // so re-opening shows it again).
 //
-// New run does nothing for END_ARM_MS after the screen arrives: it sits where the report's Continue was, so the
-// second tap of a double tap would start over before the result was seen. Android back waits the same (it is
-// swallowed): on the report back is Continue, so a double back would leave over an unseen result. After that, back
-// leaves like Games (an open sheet handles it first). Games works at once: New run covers Continue's place.
+// New run, Games and Android back do nothing for END_ARM_MS after the screen arrives: the report's Continue was
+// just pressed, and its place may be under either button (New run where both screens are consoles, anything where
+// the report was in the fallback), so the second tap of a double tap would start over, or leave, before the result
+// was seen. Back is swallowed meanwhile: on the report it is Continue. After that, back leaves like Games (an open
+// sheet handles it first). The new plan's End shift has its own wait (see PlanView).
 //
 // No page scroll: every size comes from planMetrics, which the fit tests prove for the contract's windows. As on the
 // other station screens the primary region sits in a ScrollView whose content keeps its least height (resultNeed),
@@ -16,7 +17,7 @@
 import { effectiveTextScale } from '@kinfall/core/layout/spec';
 import type { StationEndModel } from '@kinfall/core/models/station';
 import { t } from '@kinfall/core/platform/i18n';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { AccessibilityInfo, BackHandler, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useLang } from '../../platform/LangContext';
@@ -51,7 +52,7 @@ import {
 } from './planMetrics';
 import { StationSaveBanner } from './PlanView';
 
-/** New run (and Android back) does nothing for this long after the end screen arrives. */
+/** New run, Games and Android back do nothing for this long after the end screen arrives. */
 export const END_ARM_MS = 500;
 
 type ViewRef = ComponentRef<typeof View>;
@@ -142,14 +143,19 @@ export function StationEndView({ onExit }: { onExit(): void }) {
     session.abandon();
   };
 
+  /** Games and Android back. Only refs are read, so any render's copy does the same. */
+  const leave = useCallback(() => {
+    if (armed.current) onExitRef.current();
+  }, []);
+
   // Android back (an open sheet handles it first, with its own handler).
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (armed.current) onExitRef.current();
+      leave();
       return true;
     });
     return () => sub.remove();
-  }, []);
+  }, [leave]);
 
   // A newly shown end (the last report left, or the station opened) takes the screen-reader focus on its heading.
   useEffect(() => {
@@ -181,7 +187,7 @@ export function StationEndView({ onExit }: { onExit(): void }) {
   const rail = (
     <View style={styles.rail}>
       <Button label={t('station.end.again')} onPress={newRun} variant="primary" style={buttonStyle} fit={consoleMode} testID="station-new-run" />
-      <Button label={t('hub.games')} onPress={() => onExitRef.current()} style={buttonStyle} fit={consoleMode} testID="station-end-games" />
+      <Button label={t('hub.games')} onPress={leave} style={buttonStyle} fit={consoleMode} testID="station-end-games" />
     </View>
   );
 

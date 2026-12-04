@@ -2,7 +2,7 @@
 // labels, states, marks), selecting and ordering from the rail, the Settings sheet (Games, Abandon campaign in
 // two steps), Android back, the corrupt save's discard, the save warning and a language switch.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { act, render, screen, userEvent, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, userEvent, within } from '@testing-library/react-native';
 import { softBreaks } from '@kinfall/core/models/softBreaks';
 import type { SlotAction } from '@kinfall/core/models/station';
 import { setLang, t, type Lang } from '@kinfall/core/platform/i18n';
@@ -14,7 +14,10 @@ import type { Fixture } from '@kinfall/core/station/fixtures';
 import { AccessibilityInfo, BackHandler, Dimensions, Platform } from 'react-native';
 
 import { LangContext } from '../../src/platform/LangContext';
+import { resetMotionSettingForTests, setAppReduceMotion } from '../../src/platform/motionSetting';
+import { END_SHIFT_ARM_MS } from '../../src/screens/station/planMetrics';
 import { PlanView } from '../../src/screens/station/PlanView';
+import { CONTINUE_ARM_MS } from '../../src/screens/station/shiftMetrics';
 import { StationScreen } from '../../src/screens/station/StationScreen';
 import type { StationSession } from '../../src/station/session';
 import { StationSessionProvider } from '../../src/station/useStationSession';
@@ -382,6 +385,100 @@ describe('station message on iOS (no live regions)', () => {
     }
     expect(screen.queryByTestId('station-rail-scroll')).toBeTruthy();
     expect(speak.mock.calls.filter(([m]) => m === text)).toHaveLength(1);
+  });
+});
+
+describe('End shift waits after a new plan arrives', () => {
+  beforeEach(() => void jest.useFakeTimers());
+  afterEach(() => {
+    resetMotionSettingForTests();
+    jest.useRealTimers();
+  });
+
+  const advance = (ms: number) =>
+    act(async () => {
+      jest.advanceTimersByTime(ms);
+    });
+  const endShift = () => fireEvent.press(screen.getByTestId('station-end-shift'));
+  const windowOf = (fontScale: number) => ({ width: 360, height: 640, scale: 2.625, fontScale });
+  const flip = (fontScale: number) =>
+    act(async () => {
+      jest.spyOn(Dimensions, 'get').mockReturnValue(windowOf(fontScale));
+      Dimensions.set({ window: windowOf(fontScale), screen: windowOf(fontScale) });
+    });
+
+  it('ignores a press within END_SHIFT_ARM_MS of opening, and Android back does not wait', async () => {
+    expect(END_SHIFT_ARM_MS).toBe(400);
+    const { session, onExit } = await renderStation('fresh');
+    await endShift();
+    await advance(END_SHIFT_ARM_MS - 1);
+    await endShift();
+    expect(session.getSnapshot().view).toBe('station');
+    await pressBack();
+    expect(onExit).toHaveBeenCalledTimes(1);
+    await advance(1);
+    await endShift();
+    expect(session.getSnapshot().view).toBe('shift');
+  });
+
+  // 150% and 200%: the report and the plan are in the fallback, where Continue may sit over End shift.
+  it.each([1, 1.5, 2])('at %s text, the second tap of a double tap on Continue does not end the next shift', async (fontScale) => {
+    setAppReduceMotion(true);
+    jest.spyOn(Dimensions, 'get').mockReturnValue(windowOf(fontScale));
+    const { session } = await renderStation('fresh');
+    await advance(END_SHIFT_ARM_MS);
+    await endShift();
+    await advance(CONTINUE_ARM_MS);
+    await fireEvent.press(screen.getByTestId('station-continue'));
+    expect(session.getSnapshot().station!.shift).toBe(2);
+    await endShift();
+    await advance(END_SHIFT_ARM_MS - 1);
+    await endShift();
+    expect(session.getSnapshot().view).toBe('station');
+    await advance(1);
+    await endShift();
+    expect(session.getSnapshot().view).toBe('shift');
+  });
+
+  it('waits again after abandoning to a new campaign', async () => {
+    const { session } = await renderStation('fresh');
+    await advance(END_SHIFT_ARM_MS);
+    await act(async () => session.abandon());
+    await endShift();
+    expect(session.getSnapshot().view).toBe('station');
+    await advance(END_SHIFT_ARM_MS);
+    await endShift();
+    expect(session.getSnapshot().view).toBe('shift');
+  });
+
+  it('a redraw does not start the wait again: selection, an order, a language, a layout flip', async () => {
+    const { session, clock, rerender } = await renderStation('fresh');
+    const arrival = session.getSnapshot().arrival;
+    // Redraws during the wait do not lengthen it.
+    await advance(END_SHIFT_ARM_MS - 100);
+    await fireEvent.press(cell(3));
+    await advance(100);
+    clock.now += END_SHIFT_ARM_MS;
+    await fireEvent.press(screen.getByTestId(`station-order-${indexOf(session, (a) => a.enabled && a.order.type === 'assign')}`));
+    expect(session.getSnapshot().station!.orders).toBe(ORDERS_PER_SHIFT - 1);
+    await rerender('es');
+    await flip(2);
+    expect(screen.queryByTestId('station-rail-scroll')).toBeNull();
+    await flip(1);
+    expect(session.getSnapshot().arrival).toBe(arrival);
+    // No time has passed since the last redraw: End shift works.
+    await endShift();
+    expect(session.getSnapshot().view).toBe('shift');
+  });
+
+  it('leaving before the wait is over leaves no timer', async () => {
+    const storage = stationStorage('fresh');
+    const session = makeStationSession(storage);
+    const view = await render(tree(session, 'en', jest.fn()));
+    await act(() => session.whenIdle());
+    await act(async () => view.unmount());
+    jest.runAllTicks();
+    expect(jest.getTimerCount()).toBe(0);
   });
 });
 

@@ -1,7 +1,8 @@
 // The campaign's end screen over a real session and an in-memory slot: the result as the heading, the score and the
-// cause, the score terms in the Details sheet, New run (ignored for END_ARM_MS, as is Android back: the report's
-// Continue sat where New run is, and the report's back is Continue), Games and back leaving with the save untouched,
-// a won campaign, a language change and the fallback layout.
+// cause, the score terms in the Details sheet; New run, Games and Android back all ignored for END_ARM_MS (the
+// report's Continue may have sat under New run or Games, and the report's back is Continue); the new plan's End shift
+// waiting after New run; Games and back leaving with the save untouched, a won campaign, a language change and the
+// fallback layout.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { buildStationEndModel } from '@kinfall/core/models/station';
@@ -9,10 +10,12 @@ import { setLang, t, type Lang } from '@kinfall/core/platform/i18n';
 import { deserializeStation, serializeStation } from '@kinfall/core/station/codec';
 import { STATION_CONTENT } from '@kinfall/core/station/content';
 import { fixtureState } from '@kinfall/core/station/fixtures';
+import type { StationState } from '@kinfall/core/station/state';
 import { AccessibilityInfo, BackHandler, Dimensions, StyleSheet } from 'react-native';
 
 import { LangContext } from '../../src/platform/LangContext';
 import { resetMotionSettingForTests, setAppReduceMotion } from '../../src/platform/motionSetting';
+import { END_SHIFT_ARM_MS } from '../../src/screens/station/planMetrics';
 import { CONTINUE_ARM_MS } from '../../src/screens/station/shiftMetrics';
 import { END_ARM_MS } from '../../src/screens/station/StationEndView';
 import { StationScreen } from '../../src/screens/station/StationScreen';
@@ -113,11 +116,12 @@ const renderEnd = (ending: Ending = 'crew') => renderOver(endedStorage(ending));
 type Node = { children?: Array<Node | string> };
 const textOf = (e: Node | string): string => (typeof e === 'string' ? e : (e.children ?? []).map(textOf).join(''));
 const textIn = (testID: string): string => textOf(screen.getByTestId(testID) as unknown as Node);
-const savedSeed = (storage: MemoryStorage): string => {
+const savedState = (storage: MemoryStorage): StationState => {
   const back = deserializeStation(storage.data.get(STATION_KEY)!, STATION_CONTENT);
   if (!back.ok) throw new Error(back.error);
-  return back.state.seed;
+  return back.state;
 };
+const savedSeed = (storage: MemoryStorage): string => savedState(storage).seed;
 const newRun = () => screen.getByTestId('station-new-run');
 
 function expectButton(testID: string, label: string) {
@@ -204,6 +208,7 @@ describe('station end screen', () => {
     const storage = stationStorage();
     storage.data.set(STATION_KEY, serializeStation(doomed));
     const { session, onExit } = await renderOver(storage);
+    await advance(END_SHIFT_ARM_MS);
     await fireEvent.press(screen.getByTestId('station-end-shift'));
     await advance(CONTINUE_ARM_MS);
     // Reduced motion: the report is complete, one press moves on.
@@ -224,14 +229,50 @@ describe('station end screen', () => {
     expect(onExit).toHaveBeenCalledTimes(1);
   });
 
+  // 150%: the end screen is a console while the report and the plan are in the fallback; 200%: all are in the fallback.
+  // There Continue may sit over Games, and New run over End shift.
+  it.each([1, 1.5, 2])('at %s text, Continue then Games and New run then End shift: the second tap does nothing', async (fontScale) => {
+    jest.spyOn(Dimensions, 'get').mockReturnValue(windowOf(fontScale));
+    const doomed = fixtureState('crewlost');
+    for (const c of doomed.crew) c.morale = 0;
+    const storage = stationStorage();
+    storage.data.set(STATION_KEY, serializeStation(doomed));
+    const { session, onExit } = await renderOver(storage);
+    await advance(END_SHIFT_ARM_MS);
+    await fireEvent.press(screen.getByTestId('station-end-shift'));
+    await advance(CONTINUE_ARM_MS);
+    await fireEvent.press(screen.getByTestId('station-continue'));
+    expect(session.getSnapshot().view).toBe('end');
+    const games = () => screen.getByTestId('station-end-games');
+    await fireEvent.press(games());
+    await advance(END_ARM_MS - 1);
+    await fireEvent.press(games());
+    expect(onExit).not.toHaveBeenCalled();
+    await advance(1);
+    await fireEvent.press(games());
+    expect(onExit).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(newRun());
+    expect(session.getSnapshot().view).toBe('station');
+    const endShift = () => screen.getByTestId('station-end-shift');
+    await fireEvent.press(endShift());
+    await advance(END_SHIFT_ARM_MS - 1);
+    await fireEvent.press(endShift());
+    expect(session.getSnapshot().view).toBe('station');
+    await act(() => session.whenIdle());
+    expect(savedState(storage)).toMatchObject({ seed: 'FRESH1', shift: 1, phase: 'plan' });
+    await advance(1);
+    await fireEvent.press(endShift());
+    expect(session.getSnapshot().view).toBe('shift');
+  });
+
   it('Games and back leave, and re-opening shows the same end', async () => {
     const first = await renderEnd('crew');
     const model = first.session.getSnapshot().end!;
     const save = first.storage.data.get(STATION_KEY);
-    // Games is no neighbour of Continue: it works at once.
+    await advance(END_ARM_MS);
     await fireEvent.press(screen.getByTestId('station-end-games'));
     expect(first.onExit).toHaveBeenCalledTimes(1);
-    await advance(END_ARM_MS);
     expect(await pressBack()).toBe(true);
     expect(first.onExit).toHaveBeenCalledTimes(2);
     await first.unmount();

@@ -12,6 +12,7 @@ import { AccessibilityInfo, Dimensions } from 'react-native';
 import { LangContext } from '../../src/platform/LangContext';
 import { resetMotionSettingForTests } from '../../src/platform/motionSetting';
 import { BUILD_ARM_MS } from '../../src/screens/station/BuildSheet';
+import { END_SHIFT_ARM_MS } from '../../src/screens/station/planMetrics';
 import { CONTINUE_ARM_MS } from '../../src/screens/station/shiftMetrics';
 import { END_ARM_MS } from '../../src/screens/station/StationEndView';
 import { StationScreen } from '../../src/screens/station/StationScreen';
@@ -74,6 +75,7 @@ describe('whole station campaigns', () => {
 
     let shifts = 0;
     while (!shown('station-end') && shifts < SHIFTS) {
+      await wait(END_SHIFT_ARM_MS);
       await press('station-end-shift');
       shifts++;
       expect(shown('station-shift')).toBe(true);

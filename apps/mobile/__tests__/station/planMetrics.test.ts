@@ -6,7 +6,7 @@
 // every cell is a 48 dp target whose name fits two lines at the least font scale, the rail's pinned part leaves the
 // order list at least 96 dp, and the forecast keeps to two lines in the portrait info band.
 import { describe, expect, it } from '@jest/globals';
-import { effectiveTextScale, layoutSpec } from '@kinfall/core/layout/spec';
+import { effectiveTextScale, layoutSpec, type ScreenId } from '@kinfall/core/layout/spec';
 import { softBreaks } from '@kinfall/core/models/softBreaks';
 import { buildStationEndModel, buildStationModel, type StationModel } from '@kinfall/core/models/station';
 import { setLang, t } from '@kinfall/core/platform/i18n';
@@ -143,6 +143,37 @@ function resultCut(spec: ReturnType<typeof layoutSpec>, scale: number, title: st
   return plan.resultTitleCut(spec.regions.content.width, consoleMode ? spec.regions.hud.height : undefined, scale, title, [t('station.detail.open'), t('hud.settings')]);
 }
 
+/**
+ * The end rows where `other` is a console too. Only there do both rails sit where the region plan says, so only there
+ * can two taps be compared by arithmetic. Elsewhere `other` is in the fallback (its footer is as tall as its content),
+ * and the guards alone protect: END_ARM_MS on New run and Games, END_SHIFT_ARM_MS on End shift.
+ */
+const bothConsoles = (other: ScreenId): ConsoleRow[] =>
+  END_ROWS.filter(([, w, h, fs]) => layoutSpec({ width: w, height: h, textScale: effectiveTextScale(fs, 1) }, other).mode === 'console');
+
+describe('where a second tap lands when both screens are consoles', () => {
+  it('leaves rows where only the end screen is a console, which no arithmetic covers', () => {
+    for (const other of ['shift', 'station'] as const) {
+      const labels = bothConsoles(other).map(([l]) => l);
+      expect(labels).toContain('360x640 at 100%');
+      expect(labels).not.toContain('360x640 at 150%');
+      expect(END_ROWS.map(([l]) => l)).toContain('360x640 at 150%');
+    }
+  });
+
+  it.each(bothConsoles('shift'))('%s: Continue sat where New run is, not Games', (_l, w, h, fs) => {
+    const { scale } = endSpecOf(w, h, fs);
+    const newRunBottom = plan.RAIL_PAD + plan.resultButtonHeight(scale);
+    fits('Continue above Games', plan.RAIL_PAD + continueHeight(scale), newRunBottom);
+  });
+
+  it.each(bothConsoles('station'))('%s: New run is clear of End shift', (_l, w, h, fs) => {
+    const { scale } = endSpecOf(w, h, fs);
+    const endShiftTop = plan.RAIL_PAD + lineHeight(plan.ORDERS_SIZE, scale) + plan.messageBoxHeight(scale) + 2 * plan.RAIL_GAP;
+    fits('New run above End shift', plan.RAIL_PAD + plan.resultButtonHeight(scale), endShiftTop);
+  });
+});
+
 describe('the endings', () => {
   it('are a win and the three ways to lose, each with its own cause', () => {
     setLang('en');
@@ -187,19 +218,6 @@ describe.each(langs)('station end screen in %s', (lang) => {
     for (const label of [t('station.end.again'), t('hub.games')]) {
       fits(label, plan.oneLineWidth(label, plan.END_SIZE, scale, plan.END_MIN_SCALE) + plan.END_FRAME_X, inner);
     }
-  });
-
-  // The rail starts where the report's and the plan's do (one region plan for every screen).
-  it.each(END_ROWS)('%s: Continue sat where New run is (not Games), and New run is clear of End shift', (_l, w, h, fs) => {
-    setLang(lang);
-    const { scale, spec } = endSpecOf(w, h, fs);
-    expect(layoutSpec({ width: w, height: h, textScale: scale }, 'shift').regions).toEqual(spec.regions);
-    const newRunBottom = plan.RAIL_PAD + plan.resultButtonHeight(scale);
-    const gamesTop = newRunBottom + plan.RAIL_GAP;
-    fits('Continue above Games', plan.RAIL_PAD + continueHeight(scale), gamesTop - plan.RAIL_GAP);
-    // The second tap of a double tap on New run lands on the new plan's rail, above its End shift.
-    const endShiftTop = plan.RAIL_PAD + lineHeight(plan.ORDERS_SIZE, scale) + plan.messageBoxHeight(scale) + 2 * plan.RAIL_GAP;
-    fits('New run above End shift', newRunBottom, endShiftTop);
   });
 
   // The 320 dp wide phone at 130% has no room for it: there the primary region writes it out (see above).

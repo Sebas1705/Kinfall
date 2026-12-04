@@ -13,6 +13,7 @@ import { AccessibilityInfo, BackHandler, Dimensions, Platform } from 'react-nati
 
 import { LangContext } from '../../src/platform/LangContext';
 import { resetMotionSettingForTests, setAppReduceMotion } from '../../src/platform/motionSetting';
+import { END_SHIFT_ARM_MS } from '../../src/screens/station/planMetrics';
 import { ANNOUNCE_MS, CONTINUE_ARM_MS, TICK_MS, summaryText } from '../../src/screens/station/shiftMetrics';
 import { StationScreen } from '../../src/screens/station/StationScreen';
 import type { StationSession } from '../../src/station/session';
@@ -82,6 +83,7 @@ async function renderReport(fixture: Fixture = 'fresh', state?: StationState): P
   const onExit = jest.fn();
   const view = await render(tree(session, 'en', onExit));
   await act(() => session.whenIdle());
+  await advance(END_SHIFT_ARM_MS);
   await fireEvent.press(screen.getByTestId('station-end-shift'));
   expect(session.getSnapshot().view).toBe('shift');
   return {
