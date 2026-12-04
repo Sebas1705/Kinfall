@@ -20,9 +20,18 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** How long a pointer cannot answer yes: anywhere, and on the spot where the trigger was. */
+const ARM_MS = 500;
+const SPOT_MS = 1000;
+
 /**
  * Inline two-step confirmation: replaces `trigger` with a question and two buttons, focusing the
  * safe one. Cancel (or Escape) restores the trigger and focuses it again.
+ *
+ * The question takes the trigger's place, so in many layouts the destructive button lands under the
+ * pointer. A double tap or double click must not answer it: a pointer cannot press yes as part of a
+ * multiple click, nor just after the question opens, nor for a little longer on the trigger's former
+ * spot. The keyboard is not delayed (focus starts on the safe button).
  */
 export function confirmInline(
   trigger: HTMLButtonElement,
@@ -38,7 +47,17 @@ export function confirmInline(
     box.replaceWith(trigger);
     trigger.focus();
   };
-  yes.addEventListener('click', opts.onYes);
+  let spot: DOMRect;
+  let openedAt = 0;
+  yes.addEventListener('click', (e) => {
+    // detail is the click count of a pointer activation; the keyboard reports 0.
+    if (e.detail) {
+      const age = performance.now() - openedAt;
+      const onSpot = e.clientX >= spot.left && e.clientX <= spot.right && e.clientY >= spot.top && e.clientY <= spot.bottom;
+      if (e.detail > 1 || age < ARM_MS || (onSpot && age < SPOT_MS)) return;
+    }
+    opts.onYes();
+  });
   no.addEventListener('click', cancel);
   box.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
@@ -46,6 +65,8 @@ export function confirmInline(
       cancel();
     }
   });
+  spot = trigger.getBoundingClientRect();
+  openedAt = performance.now();
   trigger.replaceWith(box);
   no.focus();
 }

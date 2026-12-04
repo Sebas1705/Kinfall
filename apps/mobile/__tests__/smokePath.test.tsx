@@ -12,6 +12,7 @@ import { AccessibilityInfo } from 'react-native';
 import { AppShell } from '../App';
 import { flush, mockAnimations } from '../test-support/battleFixtures';
 import { makeSession, memoryStorage, RUN_KEY, STARTER } from '../test-support/runFixtures';
+import { answerLater } from '../test-utils/answerLater';
 
 /** The seed typed by the Maestro smoke flow. */
 const SMOKE_SEED = 'SMOKE002';
@@ -95,7 +96,8 @@ describe('smoke path (twin of the Maestro flow)', () => {
     // Abandon (in the Settings sheet), confirmed: back on the title, with no saved run.
     await fireEvent.press(screen.getByTestId('hud-settings'));
     await fireEvent.press(screen.getByTestId('abandon'));
-    await fireEvent.press(await screen.findByTestId('abandon-confirm-yes'));
+    const yes = await screen.findByTestId('abandon-confirm-yes');
+    await answerLater(() => fireEvent.press(yes));
     await flush();
     expect(await screen.findByTestId('title-screen')).toBeTruthy();
     await act(async () => session.whenIdle());

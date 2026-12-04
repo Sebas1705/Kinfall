@@ -68,8 +68,10 @@ tags:
     id: "hud-settings"
 - tapOn:
     id: "abandon"
+# The app ignores yes just after the question opens (double-tap guard): tap again if nothing changed.
 - tapOn:
     id: "abandon-confirm-yes"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible:
       id: "title-screen"
