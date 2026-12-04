@@ -45,8 +45,16 @@ export const NAME_LINES = 2;
 export const NAME_MIN_SCALE = 0.7;
 /** The trouble mark in a cell's corner (×, !, ○); fixed size, one line of MARK_SIZE dp. */
 export const MARK_SIZE = 10;
-/** Where the mark's line starts, from the top of the cell's content box (into the frame's inner margin). */
+/** Where the mark's line starts, above the name (into the band below). */
 export const MARK_TOP = -5;
+/**
+ * The mark's distance from the right of the name's box. The box reaches CELL_PAD_X into the frame's inset, so this
+ * takes it back: the mark ends where the selected cell's plate body begins (its outline, two trim cells and the inner
+ * line are 4 cells wide), not on the plate's dark border, where the emulator showed it hidden.
+ */
+export const MARK_RIGHT = -CELL_PAD_X;
+/** Cells of the plate's border (outline, two trim cells, inner line), from core's plateFrame. */
+export const PLATE_BORDER_CELLS = 4;
 /**
  * The band the mark takes at the top of a cell's content: a marked cell centres its name below it (as the web pads a
  * marked cell's top), or a one-line name as wide as the cell runs into the mark.

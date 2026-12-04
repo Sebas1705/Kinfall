@@ -6,6 +6,7 @@
 // every cell is a 48 dp target whose name fits two lines at the least font scale, the rail's pinned part leaves the
 // order list at least 96 dp, and the forecast keeps to two lines in the portrait info band.
 import { describe, expect, it } from '@jest/globals';
+import { buttonFrame, plateFrame } from '@kinfall/core/art/scene';
 import { effectiveTextScale, layoutSpec, type ScreenId } from '@kinfall/core/layout/spec';
 import { softBreaks } from '@kinfall/core/models/softBreaks';
 import { buildStationEndModel, buildStationModel, type StationModel } from '@kinfall/core/models/station';
@@ -55,6 +56,25 @@ function worstBars(): Array<{ id: ResourceId; value: number; delta: number | nul
     { id, value: plan.LOW, delta: -989 },
   ]);
 }
+
+describe('the trouble mark', () => {
+  it("sits on the selected cell's plate body, not on its border (the emulator showed it hidden there)", () => {
+    // The plate's border: the cells from its outer edge to its body, along the middle of its right side.
+    const { grid } = plateFrame({ theme: 'parchment' });
+    const mid = Math.floor(grid.height / 2);
+    const at = (x: number) => grid.pixels[mid * grid.width + x];
+    const body = at(Math.floor(grid.width / 2));
+    let border = 0;
+    while (at(grid.width - 1 - border) !== body) border++;
+    expect(border).toBe(plan.PLATE_BORDER_CELLS);
+    // The name's box ends the button's content inset (plus CELL_PAD_X) from the cell's right edge; the mark ends
+    // MARK_RIGHT inside that. Every frame cell size the app uses (1.5 to 2.3 dp).
+    const inset = buttonFrame('normal', { theme: 'parchment' }).content.right;
+    for (const cell of [1.5, 2, plan.FRAME_CELL_MAX]) {
+      fits(`plate border at a ${cell} dp cell`, border * cell, inset * cell + plan.CELL_PAD_X + plan.MARK_RIGHT);
+    }
+  });
+});
 
 describe('the budget-edge windows', () => {
   it.each(EDGES)('%s is a console for the station', (_l, w, h, fs) => {

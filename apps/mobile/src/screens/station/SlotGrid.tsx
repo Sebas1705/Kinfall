@@ -18,7 +18,7 @@ import { useTheme } from '../../theme';
 import { AppText } from '../../ui/AppText';
 import { fitText } from '../../ui/fitText';
 import { FramePressable } from '../../ui/PixelFrame';
-import { CELL_PAD_X, CELL_PAD_Y, GRID_COLUMNS, GRID_GAP, GRID_ROWS, MARK_BAND, MARK_SIZE, MARK_TOP, NAME_LINES, NAME_MIN_SCALE, NAME_SIZE } from './planMetrics';
+import { CELL_PAD_X, CELL_PAD_Y, GRID_COLUMNS, GRID_GAP, GRID_ROWS, MARK_BAND, MARK_RIGHT, MARK_SIZE, MARK_TOP, NAME_LINES, NAME_MIN_SCALE, NAME_SIZE } from './planMetrics';
 
 /** The trouble mark of a cell, as on the web: × offline, else ! damaged and ○ short of crew (or nothing). */
 export function cellMark(cell: SlotCell): string {
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
   name: { fontSize: NAME_SIZE, textAlign: 'center' },
   module: { fontWeight: '600' },
   struck: { textDecorationLine: 'line-through' },
-  mark: { position: 'absolute', top: MARK_TOP, right: -3, fontSize: MARK_SIZE, lineHeight: MARK_SIZE, fontWeight: '700' },
+  mark: { position: 'absolute', top: MARK_TOP, right: MARK_RIGHT, fontSize: MARK_SIZE, lineHeight: MARK_SIZE, fontWeight: '700' },
   // Centred below the mark's band (see planMetrics.MARK_BAND).
   underMark: { marginTop: MARK_BAND },
 });
