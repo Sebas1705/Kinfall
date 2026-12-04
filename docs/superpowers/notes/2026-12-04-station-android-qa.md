@@ -7,18 +7,20 @@ Date: 2026-12-04. Branch `feat/station-android`, the last task of the [S3 plan](
 | Check | Command | Result |
 |---|---|---|
 | Core and web unit tests | `npm test` | 85 files, 1479 tests passed |
-| Mobile unit tests | `npm run test:mobile` (Jest) | 58 suites, 2165 tests passed |
-| Typecheck, all workspaces | `npm run typecheck` | clean |
+| Mobile unit tests | `npm run test:mobile` (Jest) | 58 suites, 2172 tests passed (after the final fix wave below) |
+| Typecheck, all workspaces | `npm run typecheck` | clean (after the final fix wave) |
 | Web build | `npm run build` | ok |
 | Size budget | `npm run size` | within budget: initial load 38,437 of 38,440 bytes gzipped; station chunk 22,544 of 22,650; scene art 24,212 of 60,000 |
 | Web e2e, Microsoft Edge | `npm run test:e2e` (all projects) | 750 passed, 542 skipped (project and viewport gating), 0 failed, 11.2 min |
+
+The core and web unit tests (`npm test`: 85 files, 1479 tests) and the typecheck were run again after the final fix wave. The web build, the size budget and the Playwright run are older: they predate the later fix rounds, which changed only `apps/mobile` and docs (nothing under `apps/web` or `packages/core`), so they were not repeated.
 
 The layout budgets were not raised (`MIN_BUDGET` station and shift 276 landscape and 492 portrait, end 210/330, hub 235/475).
 
 New automated coverage in this task:
 
-- `apps/mobile/.maestro/smoke-station.yaml`: hub, the Station card, **Play**, `station-slot-3` (the greenhouse), the first enabled order, **End shift**, **Continue** until the report is gone (`retryTapIfNoChange` against the tap guards), **Games** from the Settings sheet, **Play** again, shift 2. Parsed as YAML (`js-yaml`: one header and 23 steps); **not run with Maestro**.
-- Its Jest twin in `apps/mobile/__tests__/station/campaignPath.test.tsx` plays the same taps on the whole app for three seeds, checks that **End shift** and both **Continue** presses are swallowed once by their guards and land on the retry, and that the save is on shift 2 in the plan after **Games** and **Play**.
+- `apps/mobile/.maestro/smoke-station.yaml`: hub, the Station card, **Play**, `station-slot-3` (the greenhouse), the first enabled order, **End shift**, **Continue** until the report is gone (`retryTapIfNoChange` on the order, **End shift** and **Continue** against the tap guards), **Games** from the Settings sheet, **Play** again, shift 2. Parsed as YAML (`js-yaml`: one header and 23 steps, again after the order step got its retry); **not run with Maestro**.
+- Its Jest twin in `apps/mobile/__tests__/station/campaignPath.test.tsx` plays the same taps on the whole app for three seeds, checks that the order (pressed at once after the plan arrives) and both **Continue** presses are swallowed once by their guards and land on the retry, that **End shift** lands on the first press because the order's retry already waited out its arm, and that the save is on shift 2 in the plan after **Games** and **Play**.
 
 ## Emulator pass
 
@@ -50,15 +52,27 @@ Defects found and fixed, each with a test that fails without the fix:
 3. **A selected cell's mark was hidden under its plate's right border** (landscape, `18`). The mark moved inside the plate's border on the right (`a0bb3aa`, `planMetrics.test.ts` derives the border from the plate art and checks the right side only); after: `21` (portrait, session 1) and `44`, `45` (landscape, session 2). Screenshot `19` was taken before the fixed bundle loaded and still shows the defect.
 4. **In the tightest cells the mark lay on the frame's top border**, where its dark glyph crossed the selected plate's gold, purple and black lines (`25`, dark). The mark now has the frame's body colour behind it, which costs no height (`PlanView.test.tsx`: in light and dark, every mark's backing equals its cell's body, selected or not, and its colour has 4.5:1 on it); after: `46`, `47`.
 
+## Final fix wave (Jest only)
+
+After the final review of the branch, four more fixes, each with a test that fails without it, and two doc corrections. **This wave was verified with Jest, Vitest and the typecheck only: no emulator or phone was run**, so none of it was seen on a device, and the emulator passes above predate it.
+
+1. **Orders are guarded when a plan arrives.** Every newly shown plan (an open from the hub, the next shift, a new campaign) starts the session's order guard (`ORDER_GUARD_MS`, 400 ms), so the second tap of a double tap on **Continue**, **New run**, **Play** or a confirmation's yes cannot give an order on the new plan; a redraw (a selection, an order, a language change) does not start it. Tests: `session.test.ts`, and `PlanView.test.tsx` at 200% text after **Continue**. The Maestro flow's order step got `retryTapIfNoChange`.
+2. **Details repeats the shift and the hull tier** at its top (the HUD heading, which is the only other place, is cut short at 360x640 and 130% text). Test: `PlanView.test.tsx`, English and Spanish.
+3. **A tap outside the build sheet within 400 ms of opening is ignored** (a double tap on an empty cell opened the sheet and closed it again); **Close** and Android back still close it at once, and the other sheets still close on a tap outside at once. Test: `BuildSheet.test.tsx`.
+4. **The report's Continue arms again when the ticks finish by themselves**, as it already did after a press showed the rest, so a press meant to skip the ticks that arrives just after they finished does not leave the report. Test: `ShiftView.test.tsx`.
+5. README and `apps/mobile/README.md` now say the Android hub offers the station.
+
 ## What was not checked
 
 None of the following is claimed as verified.
 
+- **The final fix wave on a device**: Jest only, see above.
 - **Maestro**: not installed; no flow ran under Maestro.
 - **No physical phone.** Everything above is one emulator image.
 - **TalkBack speech**: the delayed "done" line after a build, a disabled module's reason and the double tap on it, a double tap on a cell against the sheet's scrim, the summary read once with the app's Reduce motion on, and the live region when the layout flips between console and fallback. TalkBack was on, but what it said could not be read back.
 - **320x640 dp at text 130%**, and the hub at text 200% in Spanish in a short window (whether **Play** falls below the fold).
 - **English in landscape**; landscape at text 130%; dark mode at 1080x2400 in portrait.
+- **English in light at 360x640 dp** (that window was seen in English only in dark), and **the shift report in light at 360x640 dp** in either language (only the plan was seen there in light).
 - A mark on the top border was seen only for the hollow circle; the `!` and `×` marks on the border were covered by the test, not seen.
 - The hub's new look was only seen at 1080x2400, text 100%, where its content ends about 40% above the bottom of the screen (the end screen too). This is an observation, not changed.
 

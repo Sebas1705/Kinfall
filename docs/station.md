@@ -72,7 +72,7 @@ Roomier windows keep the full cell face. The Android screens share these budgets
 
 | View | Primary region | Rail and sheets |
 |---|---|---|
-| Plan (`PlanView`) | The four resource bars, the forecast (the info band in portrait) and the 5x4 grid, with the compact cell face (name plus mark) | Orders left, **End shift**, the hint, the selected slot and its orders, the event response, station orders. **Details** sheet: selected slot, mark legend, crew, forecast. **Settings** sheet: the app settings, **Games** and **Abandon campaign** |
+| Plan (`PlanView`) | The four resource bars, the forecast (the info band in portrait) and the 5x4 grid, with the compact cell face (name plus mark) | Orders left, **End shift**, the hint, the selected slot and its orders, the event response, station orders. **Details** sheet: the shift and hull tier (the HUD heading can be cut short), selected slot, mark legend, crew, forecast. **Settings** sheet: the app settings, **Games** and **Abandon campaign** |
 | Build sheet (`BuildSheet`) | A sheet over the plan, opened from an empty cell or **Build here** | Every module the slot could take, each disabled one with its reason |
 | Report (`ShiftView`) | Six ticks in two columns, then the summary | **Continue**. **Settings** holds **Games** |
 | End (`StationEndView`) | The result, the score and the cause | **New run**, **Games**. **Details**: the score terms |
@@ -82,7 +82,7 @@ Differences from the web:
 
 - **Games** and **Abandon campaign** live in the **Settings** sheet (the HUD has no room for them), not in the HUD and at the end of the rail. The end screen keeps **Games** in its rail.
 - **Android back** never asks to abandon. On the plan it closes an open sheet, then drops the abandon question, then the selection, then leaves for the hub (the save stays). On the report it is **Continue** (with the same wait). On the end and the damaged save it leaves (after dropping an open question). The iOS swipe back leaves too.
-- Taps carried over from the screen before are ignored: **End shift** for 400 ms after a plan arrives, **Continue** for 400 ms after the report arrives and again after a press showed the rest, the build sheet's modules for 400 ms after it opens, **New run**, **Games** and back on the end screen for 500 ms, and the yes of every inline confirmation for 1 s (the shared `ConfirmPanel`).
+- Taps carried over from the screen before are ignored: **End shift** and every order for 400 ms after a plan arrives (an open from the hub, the next shift, a new campaign; a selection, an order's redraw or a language change does not count), and orders again for 400 ms after one applies (`ORDER_GUARD_MS` in `apps/mobile/src/station/session.ts`); **Continue** for 400 ms after the report arrives, again after a press showed the rest and again when the ticks finish by themselves; the build sheet's modules and a tap outside it for 400 ms after it opens (its **Close** and Android back work at once); **New run**, **Games** and back on the end screen for 500 ms; and the yes of every inline confirmation for 1 s (the shared `ConfirmPanel`).
 - The save is AsyncStorage key `kinfall.station.v1`, beside Kinfall's run, written in order (`apps/mobile/src/station/slot.ts`). A kill during the report reopens on the next plan, as a web reload does.
 
 TalkBack:
