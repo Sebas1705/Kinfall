@@ -11,7 +11,7 @@ import { deserializeStation } from '@kinfall/core/station/codec';
 import { STATION_CONTENT } from '@kinfall/core/station/content';
 import { ORDERS_PER_SHIFT } from '@kinfall/core/station/state';
 import type { Fixture } from '@kinfall/core/station/fixtures';
-import { AccessibilityInfo, BackHandler, Dimensions, Platform } from 'react-native';
+import { AccessibilityInfo, BackHandler, Dimensions, Platform, StyleSheet } from 'react-native';
 
 import { LangContext } from '../../src/platform/LangContext';
 import { resetMotionSettingForTests, setAppReduceMotion } from '../../src/platform/motionSetting';
@@ -133,6 +133,22 @@ describe('station plan', () => {
       if (mark) expect([c.slot, shown?.props.children]).toEqual([c.slot, mark]);
       else expect([c.slot, shown]).toEqual([c.slot, null]);
     }
+  });
+
+  it('a marked cell keeps its name below the mark (the emulator showed "!" over the "l" of "Soporte vital")', async () => {
+    const { session } = await renderStation('late');
+    const marked = session.getSnapshot().station!.slots.filter((c) => c.moduleId && (c.offline || c.health! < 100 || c.crew! < c.crewNeeded!));
+    expect(marked.length).toBeGreaterThan(0);
+    for (const c of marked) {
+      const mark = StyleSheet.flatten(within(cell(c.slot)).getByTestId(`station-slot-${c.slot}-mark`, { includeHiddenElements: true }).props.style);
+      const name = StyleSheet.flatten(within(cell(c.slot)).getByText(softBreaks(t(`station.module.${c.moduleId}.name` as StationStringKey)), { includeHiddenElements: true }).props.style);
+      // The name is centred under a margin that clears the mark's line, so its first line starts below the mark.
+      expect([c.slot, (name.marginTop as number | undefined) ?? 0]).toEqual([c.slot, (mark.top as number) + (mark.lineHeight as number)]);
+    }
+    // An unmarked cell keeps the whole height for its name.
+    const plain = session.getSnapshot().station!.slots.find((c) => c.moduleId && !marked.includes(c))!;
+    const word = StyleSheet.flatten(within(cell(plain.slot)).getByText(softBreaks(t(`station.module.${plain.moduleId}.name` as StationStringKey)), { includeHiddenElements: true }).props.style);
+    expect(word.marginTop ?? 0).toBe(0);
   });
 
   it('locked cells do nothing when pressed', async () => {

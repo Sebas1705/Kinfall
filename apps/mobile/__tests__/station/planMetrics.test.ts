@@ -83,8 +83,8 @@ describe.each(langs)('station plan in %s', (lang) => {
     const width = plan.cellWidth(spec.regions.primary.width);
     fits('48 <= cell width', plan.TOUCH_MIN, width);
     fits('48 <= cell height', plan.TOUCH_MIN, plan.cellMinHeight(scale));
-    // Two lines of the name at the least scale fit the cell's least height inside its frame.
-    fits('two name lines', plan.CELL_FRAME_Y + plan.NAME_LINES * plan.nameLineHeight(scale, plan.NAME_MIN_SCALE), plan.cellMinHeight(scale));
+    // The mark's band and two lines of the name at the least scale fit the cell's least height inside its frame.
+    fits('mark band and two name lines', plan.CELL_FRAME_Y + plan.MARK_BAND + plan.NAME_LINES * plan.nameLineHeight(scale, plan.NAME_MIN_SCALE), plan.cellMinHeight(scale));
     const names = [
       ...(Object.keys(STATION_CONTENT.modules) as ModuleId[]).map((id) => t(`station.module.${id}.name` as StationStringKey)),
       t('station.grid.empty'),

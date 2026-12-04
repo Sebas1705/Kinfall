@@ -43,8 +43,15 @@ export const CELL_FRAME_Y = 7 * FRAME_CELL_MAX + 2 * CELL_PAD_Y;
 export const NAME_SIZE = 11;
 export const NAME_LINES = 2;
 export const NAME_MIN_SCALE = 0.7;
-/** The trouble mark in a cell's corner (×, !, ○); fixed size, it never takes the name's room. */
+/** The trouble mark in a cell's corner (×, !, ○); fixed size, one line of MARK_SIZE dp. */
 export const MARK_SIZE = 10;
+/** Where the mark's line starts, from the top of the cell's content box (into the frame's inner margin). */
+export const MARK_TOP = -5;
+/**
+ * The band the mark takes at the top of a cell's content: a marked cell centres its name below it (as the web pads a
+ * marked cell's top), or a one-line name as wide as the cell runs into the mark.
+ */
+export const MARK_BAND = MARK_TOP + MARK_SIZE;
 
 /** Height of one line of the name at `fontScale` of its size. */
 export function nameLineHeight(scale: number, fontScale = 1): number {
@@ -61,9 +68,9 @@ export function cellInnerWidth(primaryWidth: number): number {
   return cellWidth(primaryWidth) - CELL_FRAME_X;
 }
 
-/** The least height of a cell: a touch target that holds two lines of the name at the least font scale. */
+/** The least height of a cell: a touch target that holds the mark's band and two lines of the name at the least font scale. */
 export function cellMinHeight(scale: number): number {
-  return Math.max(TOUCH_MIN, Math.ceil(CELL_FRAME_Y + NAME_LINES * nameLineHeight(scale, NAME_MIN_SCALE)));
+  return Math.max(TOUCH_MIN, Math.ceil(CELL_FRAME_Y + MARK_BAND + NAME_LINES * nameLineHeight(scale, NAME_MIN_SCALE)));
 }
 
 /** The least height of the 5x4 grid. */
