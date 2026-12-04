@@ -276,6 +276,21 @@ describe('station plan', () => {
     expect(sheet.getByText(model.forecast!.text)).toBeTruthy();
   });
 
+  it('Details opens with the shift and the hull tier (the HUD heading may be cut short), in both languages', async () => {
+    const user = userEvent.setup();
+    const { session, rerender } = await renderStation('t1one');
+    const model = session.getSnapshot().station!;
+    await user.press(screen.getByTestId('station-details'));
+    const sheet = () => within(screen.getByTestId('station-detail-sheet-body'));
+    const line = () => sheet().getByTestId('station-detail-shift');
+    const title = `${t('station.shift', { n: model.shift, total: model.shiftsTotal })} · ${t('station.tier', { n: model.tier })}`;
+    expect(line()).toHaveTextContent(title);
+    // First in the sheet, before the selected slot.
+    expect(textOf(screen.getByTestId('station-detail-sheet-body') as unknown as TextNode).startsWith(`${title}${t('station.detail.slot')}`)).toBe(true);
+    await rerender('es');
+    expect(line()).toHaveTextContent(`Turno ${model.shift} de ${model.shiftsTotal} · Casco de nivel ${model.tier}`);
+  });
+
   it('Games calls onExit and keeps the save', async () => {
     const user = userEvent.setup();
     const { storage, session, onExit } = await renderStation('t1one');

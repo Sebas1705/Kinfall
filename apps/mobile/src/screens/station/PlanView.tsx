@@ -1,6 +1,6 @@
 // The station's planning screen in the console layout (screen id `station`), drawn from the session's snapshot
-// (core's StationModel and the orders of the selection). HUD: "shift · tier", Details (the sheet with the selected
-// slot, the mark legend, the crew and the forecast) and Settings, which also holds Games (back to the hub, the save
+// (core's StationModel and the orders of the selection). HUD: "shift · tier", Details (the sheet with the shift and tier
+// again, the selected slot, the mark legend, the crew and the forecast) and Settings, which also holds Games (back to the hub, the save
 // stays) and Abandon campaign with its inline confirmation. Primary: the four resource bars (two by two in
 // portrait, one row in landscape), the forecast (landscape; the info band in portrait) and the 5x4 grid. Rail:
 // OrderRail. Pressing a cell selects it; an empty one also opens the build picker (`onBuild`).
@@ -124,7 +124,7 @@ function Bars({ resources, landscape, fixed }: { resources: Resource[]; landscap
   );
 }
 
-/** The Details sheet's content: the selected slot, the mark legend, the crew and the forecast. */
+/** The Details sheet's content: the shift and hull tier, the selected slot, the mark legend, the crew and the forecast. */
 function Details({ model, selected }: { model: StationModel; selected: number | null }) {
   const theme = useTheme();
   const cell = selected === null ? undefined : model.slots[selected];
@@ -132,6 +132,10 @@ function Details({ model, selected }: { model: StationModel; selected: number | 
   const head = [styles.detailHead, { color: theme.text }];
   return (
     <>
+      {/* The shift and the hull tier (the goal) again: the HUD heading may be cut short (360x640 at 130% text). */}
+      <AppText style={head} testID="station-detail-shift">
+        {planTitle(model)}
+      </AppText>
       <AppText style={head} accessibilityRole="header">
         {t('station.detail.slot')}
       </AppText>
