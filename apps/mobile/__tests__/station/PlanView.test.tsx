@@ -20,7 +20,7 @@ import { END_SHIFT_ARM_MS } from '../../src/screens/station/planMetrics';
 import { PlanView } from '../../src/screens/station/PlanView';
 import { CONTINUE_ARM_MS } from '../../src/screens/station/shiftMetrics';
 import { StationScreen } from '../../src/screens/station/StationScreen';
-import type { StationSession } from '../../src/station/session';
+import { ORDER_GUARD_MS, type StationSession } from '../../src/station/session';
 import { StationSessionProvider } from '../../src/station/useStationSession';
 import { contrastRatio } from '../../src/theme';
 import type { MemoryStorage } from '../../test-support/runFixtures';
@@ -79,6 +79,8 @@ async function renderStation(fixture?: Fixture, raw?: string): Promise<Rig> {
   const onExit = jest.fn();
   const view = await render(tree(session, 'en', onExit));
   await act(() => session.whenIdle());
+  // The session's clock moves past the order guard the plan's arrival started.
+  clock.now += ORDER_GUARD_MS;
   return {
     storage,
     session,
@@ -480,6 +482,34 @@ describe('End shift waits after a new plan arrives', () => {
     await advance(1);
     await endShift();
     expect(session.getSnapshot().view).toBe('shift');
+  });
+
+  it('at 200% text, an order pressed within ORDER_GUARD_MS of the next plan arriving does nothing', async () => {
+    // In the fallback the report's and the plan's footers differ in height, so the second tap of a double tap on
+    // Continue can land on an order of the new plan; an order is irreversible and autosaved.
+    setAppReduceMotion(true);
+    jest.spyOn(Dimensions, 'get').mockReturnValue(windowOf(2));
+    const { session, clock, storage } = await renderStation('fresh');
+    expect(screen.queryByTestId('station-rail-scroll')).toBeNull();
+    await advance(END_SHIFT_ARM_MS);
+    await endShift();
+    await advance(CONTINUE_ARM_MS);
+    await fireEvent.press(screen.getByTestId('station-continue'));
+    expect(session.getSnapshot().station!.shift).toBe(2);
+    await act(() => session.whenIdle());
+    const writes = storage.writes.length;
+    const assign = () => screen.getByTestId(`station-order-${indexOf(session, (a) => a.enabled && a.order.type === 'assign')}`);
+    await fireEvent.press(cell(3));
+    await fireEvent.press(assign());
+    expect(session.getSnapshot().station!.orders).toBe(ORDERS_PER_SHIFT);
+    clock.now += ORDER_GUARD_MS - 1;
+    await fireEvent.press(assign());
+    expect(session.getSnapshot().station!.orders).toBe(ORDERS_PER_SHIFT);
+    await act(() => session.whenIdle());
+    expect(storage.writes).toHaveLength(writes);
+    clock.now += 1;
+    await fireEvent.press(assign());
+    expect(session.getSnapshot().station!.orders).toBe(ORDERS_PER_SHIFT - 1);
   });
 
   it('waits again after abandoning to a new campaign', async () => {

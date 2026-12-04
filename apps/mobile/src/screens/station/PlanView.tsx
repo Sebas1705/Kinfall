@@ -13,6 +13,7 @@
 //
 // End shift waits END_SHIFT_ARM_MS after a plan arrives (see planMetrics): a press carried over from the screen
 // before never ends a shift. The wait belongs to the arrival, so redraws and a layout flip do not start it again.
+// Orders have the same protection in the session (ORDER_GUARD_MS from every plan's arrival, see session.ts).
 //
 // Android back: closes an open sheet (the sheet's own handler), then drops the abandon question, then the
 // selection, then leaves (`onExit`; the save stays). It never asks to abandon.

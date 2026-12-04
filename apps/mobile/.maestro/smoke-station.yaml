@@ -4,8 +4,9 @@
 # Every step finds elements by testID (Android resource-id), so it works in Spanish and English. The campaign seed is
 # random, but the start (modules, crew, Orders) is the scenario's and shift 1 cannot lose, so the taps hold for any
 # seed. __tests__/station/campaignPath.test.tsx plays the same taps in Jest and fails if that stops being true.
-# Tap guards the flow waits through: End shift ignores taps for 400 ms after the plan arrives, and Continue for 400 ms
-# after the report arrives and again after a press showed the rest (retryTapIfNoChange taps again when nothing moved).
+# Tap guards the flow waits through: orders and End shift ignore taps for 400 ms after the plan arrives, and Continue
+# for 400 ms after the report arrives, again after a press showed the rest and again when the ticks finish by
+# themselves (retryTapIfNoChange taps again when nothing moved).
 appId: es.sebas1705.kinfall
 name: Station smoke
 tags:
@@ -46,6 +47,7 @@ tags:
     id: "station-order-\\d+"
     enabled: true
     index: 0
+    retryTapIfNoChange: true
 
 # End the shift: the report plays its ticks.
 - tapOn:

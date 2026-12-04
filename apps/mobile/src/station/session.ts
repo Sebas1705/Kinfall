@@ -22,7 +22,11 @@ import { openStationSlot, type StationSlot } from './slot';
 
 registerStrings(stationEn, stationEs);
 
-/** After an enabled order applies, further enabled orders are ignored for this long (a double tap, or a list redrawn under the finger). */
+/**
+ * After an enabled order applies, and after a plan arrives (an open, the next shift, a new campaign), enabled orders
+ * are ignored for this long: a double tap, a list redrawn under the finger, or the second tap of the press that
+ * brought the plan landing on one of its orders.
+ */
 export const ORDER_GUARD_MS = 400;
 
 export type StationView = 'loading' | 'station' | 'shift' | 'end' | 'corrupt';
@@ -158,6 +162,9 @@ export function createStationSession(deps: StationSessionDeps): StationSession {
   function makeUi(c: () => StationController): StationUi {
     return {
       showStation(m, opts) {
+        // A newly shown plan starts the order guard: the second tap of the press that brought it (Continue, New run,
+        // Play, a confirmation's yes) may land on one of its orders. A redraw (a selection, an order, a language) does not.
+        if (opts.focus && !refreshing) lastOrderAt = now();
         set({ view: 'station', station: m, shift: null, end: null, selected: c().selected(), actions: c().actions(), arrival: arrive(opts.focus), ...fresh(opts.focus) });
       },
       showShift(m) {

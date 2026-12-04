@@ -22,7 +22,7 @@ import { resetMotionSettingForTests, setAppReduceMotion } from '../../src/platfo
 import { BUILD_ARM_MS } from '../../src/screens/station/BuildSheet';
 import { ANNOUNCE_SETTLE_MS } from '../../src/screens/station/OrderRail';
 import { StationScreen } from '../../src/screens/station/StationScreen';
-import type { StationSession } from '../../src/station/session';
+import { ORDER_GUARD_MS, type StationSession } from '../../src/station/session';
 import { StationSessionProvider } from '../../src/station/useStationSession';
 import type { MemoryStorage } from '../../test-support/runFixtures';
 import { makeStationSession, STATION_KEY, stationStorage, type TestClock } from '../../test-support/stationFixtures';
@@ -88,6 +88,8 @@ async function renderStation(fixture: Fixture = 'fresh', edit?: (s: StationState
   const session = makeStationSession(storage, clock);
   const view = await render(tree(session, 'en'));
   await act(() => session.whenIdle());
+  // The session's clock moves past the order guard the plan's arrival started.
+  clock.now += ORDER_GUARD_MS;
   return {
     storage,
     session,

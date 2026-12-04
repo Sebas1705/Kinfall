@@ -69,6 +69,8 @@ describe('station session: opening the slot', () => {
     const clock = { now: 0 };
     const session = makeStationSession(storage, clock);
     await session.open();
+    // Past the guard that the plan's arrival starts.
+    clock.now += ORDER_GUARD_MS;
     storage.hold = true;
     session.act(enabled(session));
     const played = session.getSnapshot();
@@ -171,6 +173,7 @@ describe('station session: opening the slot', () => {
     // A new campaign is played in memory.
     expect(snap.station?.shift).toBe(1);
     const start = orders(session);
+    clock.now += ORDER_GUARD_MS;
     selectModule(session);
     session.act(enabled(session));
     expect(orders(session)).toBe(start - 1);
@@ -208,6 +211,7 @@ describe('station session: orders', () => {
     const clock = { now: 1000 };
     const session = makeStationSession(storage, clock);
     await session.open();
+    clock.now += ORDER_GUARD_MS;
     selectModule(session);
     const start = orders(session);
     session.act(enabled(session));
@@ -224,6 +228,48 @@ describe('station session: orders', () => {
     expect(storage.writes).toHaveLength(2);
   });
 
+  it('an enabled order within ORDER_GUARD_MS of a plan arriving does nothing', async () => {
+    // The second tap of a double tap on Continue, New run, Play or a confirm "yes" can land on an order of the new plan.
+    const storage = stationStorage('fresh');
+    const clock = { now: 1000 };
+    const session = makeStationSession(storage, clock);
+    /** Gives an enabled order of the module slot; true when it applied. */
+    const tryOrder = () => {
+      selectModule(session);
+      const before = orders(session);
+      session.act(enabled(session));
+      return orders(session) === before - 1;
+    };
+    const waitsOutTheArrival = () => {
+      expect(tryOrder()).toBe(false);
+      clock.now += ORDER_GUARD_MS - 1;
+      expect(tryOrder()).toBe(false);
+      clock.now += 1;
+      expect(tryOrder()).toBe(true);
+    };
+    // An open (the hub's Play, or a resume).
+    await session.open();
+    waitsOutTheArrival();
+    // The next plan, after the report.
+    clock.now += ORDER_GUARD_MS;
+    session.endPlan();
+    session.continue();
+    expect(session.getSnapshot().station!.shift).toBe(2);
+    waitsOutTheArrival();
+    // A new campaign (Abandon's yes, or New run).
+    clock.now += ORDER_GUARD_MS;
+    session.abandon();
+    waitsOutTheArrival();
+    // Redraws are not arrivals: a selection or a language refresh do not start the guard.
+    clock.now += ORDER_GUARD_MS;
+    setLang('es');
+    session.refresh();
+    setLang('en');
+    session.refresh();
+    expect(tryOrder()).toBe(true);
+    await session.whenIdle();
+  });
+
   it('a disabled order only announces its reason', async () => {
     const storage = stationStorage('fresh');
     const clock = { now: 0 };
@@ -237,7 +283,8 @@ describe('station session: orders', () => {
     session.act(off);
     expect(session.getSnapshot().announcement).toEqual({ n: 2, text: off.reason });
     expect(session.getSnapshot().station).toBe(station);
-    // A disabled order does not arm the guard.
+    // A disabled order does not arm the guard (only the plan's arrival did, and that is over).
+    clock.now += ORDER_GUARD_MS;
     const start = orders(session);
     session.act(enabled(session));
     expect(orders(session)).toBe(start - 1);
@@ -256,6 +303,7 @@ describe('station session: orders', () => {
     expect(session.getSnapshot().saveWarning).toBe('disk full 1');
     session.dismissSaveWarning();
     expect(session.getSnapshot().saveWarning).toBeNull();
+    clock.now += ORDER_GUARD_MS;
     selectModule(session);
     // Same streak: no second warning.
     session.act(enabled(session));

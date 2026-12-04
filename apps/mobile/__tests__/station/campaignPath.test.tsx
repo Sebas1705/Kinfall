@@ -116,7 +116,8 @@ describe('whole station campaigns', () => {
     const ordersLeft = (n: number) => expect(within(screen.getByTestId('station-rail')).getByText(t('station.orders', { n }))).toBeTruthy();
     ordersLeft(ORDERS_PER_SHIFT);
 
-    // Assign the first crew member offered to the greenhouse (slot 3).
+    // Assign the first crew member offered to the greenhouse (slot 3), once the plan's arrival guard is over.
+    await wait(ORDER_GUARD_MS);
     await press('station-slot-3');
     const assign = screen.getAllByTestId(/^station-order-\d+$/).find((el) => String(el.props.accessibilityLabel).startsWith(t('station.order.assign')));
     await fireEvent.press(assign!);
@@ -171,13 +172,14 @@ describe('station smoke path (twin of the Maestro flow)', () => {
       jest.advanceTimersByTime(ms);
     });
   /** A Maestro tap with retryTapIfNoChange: when the first press changed nothing (a guard), wait it out and press again. */
-  async function tapRetrying(testID: string, armMs: number) {
-    const before = screen.toJSON();
-    await press(testID);
+  async function tapRetrying(target: string | (() => ReturnType<typeof screen.getByTestId>), armMs: number) {
+    const tap = () => fireEvent.press(typeof target === 'string' ? screen.getByTestId(target) : target());
+    const before = JSON.stringify(screen.toJSON());
+    await tap();
     await flush();
-    if (JSON.stringify(screen.toJSON()) !== JSON.stringify(before)) return 'first';
+    if (JSON.stringify(screen.toJSON()) !== before) return 'first';
     await wait(armMs);
-    await press(testID);
+    await tap();
     await flush();
     return 'retried';
   }
@@ -201,14 +203,20 @@ describe('station smoke path (twin of the Maestro flow)', () => {
     // The greenhouse (slot 3) and the first enabled order of the rail (Maestro: id "station-order-\d+", enabled, index 0).
     await press('station-slot-3');
     expect(shown('station-selected')).toBe(true);
-    const order = screen.getAllByTestId(/^station-order-\d+$/).find((el) => el.props.accessibilityState?.disabled !== true);
-    expect(order).toBeDefined();
-    await fireEvent.press(order!);
+    const order = () => {
+      const el = screen.getAllByTestId(/^station-order-\d+$/).find((e) => e.props.accessibilityState?.disabled !== true);
+      if (!el) throw new Error('no enabled order');
+      return el;
+    };
+    // Pressed at once: the plan's arrival guard drops it, the retry (retryTapIfNoChange) lands.
+    expect(await tapRetrying(order, ORDER_GUARD_MS)).toBe('retried');
     await act(() => station.whenIdle());
     expect(saved(storage).orders).toBe(ORDERS_PER_SHIFT - 1);
 
-    // End shift, pressed at once: the arrival guard drops it, the retry lands.
-    expect(await tapRetrying('station-end-shift', END_SHIFT_ARM_MS)).toBe('retried');
+    // End shift: the order's retry already waited out its arrival arm (both count from the plan's arrival), so the
+    // first press lands; the flow keeps retryTapIfNoChange for a device where it would not.
+    expect(END_SHIFT_ARM_MS).toBeLessThanOrEqual(ORDER_GUARD_MS);
+    expect(await tapRetrying('station-end-shift', END_SHIFT_ARM_MS)).toBe('first');
     expect(shown('station-shift')).toBe(true);
     // Continue twice, each right after the report or the rest arrived: the arm drops the first press of each.
     expect(await tapRetrying('station-continue', CONTINUE_ARM_MS)).toBe('retried');
