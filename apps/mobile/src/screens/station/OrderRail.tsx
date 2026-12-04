@@ -50,12 +50,21 @@ export interface OrderRailProps {
   onBuild: (slot: number) => void;
 }
 
+/**
+ * Announcements already spoken on iOS. Snapshot announcements are immutable, so the object itself is the
+ * identity; kept outside the component so a re-mount (a console/fallback layout flip) does not speak it again.
+ */
+const spoken = new WeakSet<object>();
+
 /** The latest announcement as a polite live region (a new `n` re-mounts the text, so a repeat is read again). */
 function Message({ announcement, fixed, scale }: { announcement: OrderRailProps['announcement']; fixed: boolean; scale: number }) {
   const theme = useTheme();
   const text = announcement?.text ?? '';
   // iOS has no live regions: each announcement is spoken once.
-  useAnnounce(announcement ? announcement.n : null, text);
+  useAnnounce(announcement && !spoken.has(announcement) ? announcement.n : null, text);
+  useEffect(() => {
+    if (announcement) spoken.add(announcement);
+  }, [announcement]);
   return (
     <View
       style={[styles.message, { borderColor: theme.border, backgroundColor: theme.surface }, fixed ? { height: messageBoxHeight(scale) } : null]}

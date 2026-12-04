@@ -352,3 +352,64 @@ describe('station session: orders', () => {
     expect(storage.data.get(STATION_KEY)).not.toBe(serializeStation(fixtureState('t1one')));
   });
 });
+
+describe('station session: the announcement', () => {
+  /** Gives one enabled order (a fresh plan: assign crew) so that an announcement is showing; returns its number. */
+  function announceOne(session: StationSession, clock: { now: number }): number {
+    clock.now += ORDER_GUARD_MS;
+    selectModule(session);
+    session.act(enabled(session));
+    const a = session.getSnapshot().announcement;
+    if (!a) throw new Error('nothing announced');
+    return a.n;
+  }
+
+  it('is cleared by a new campaign, a discard, a language refresh, a new shift, the next plan and a re-open; its number keeps growing', async () => {
+    const clock = { now: 0 };
+    const storage = stationStorage('fresh');
+    const session = makeStationSession(storage, clock);
+    await session.open();
+    let last = announceOne(session, clock);
+
+    session.abandon();
+    expect(session.getSnapshot().announcement).toBeNull();
+    let n = announceOne(session, clock);
+    expect(n).toBeGreaterThan(last);
+    last = n;
+
+    setLang('es');
+    session.refresh();
+    expect(session.getSnapshot().announcement).toBeNull();
+    setLang('en');
+    n = announceOne(session, clock);
+    expect(n).toBeGreaterThan(last);
+    last = n;
+
+    session.endPlan();
+    expect(session.getSnapshot().view).toBe('shift');
+    expect(session.getSnapshot().announcement).toBeNull();
+    session.continue();
+    expect(session.getSnapshot().announcement).toBeNull();
+    n = announceOne(session, clock);
+    expect(n).toBeGreaterThan(last);
+    last = n;
+
+    await session.open();
+    expect(session.getSnapshot().announcement).toBeNull();
+    n = announceOne(session, clock);
+    expect(n).toBeGreaterThan(last);
+  });
+
+  it('is cleared when a corrupt save is discarded', async () => {
+    const storage = stationStorage();
+    storage.data.set(STATION_KEY, 'not a station');
+    const clock = { now: 0 };
+    const session = makeStationSession(storage, clock);
+    await session.open();
+    expect(session.getSnapshot().view).toBe('corrupt');
+    session.discardSave();
+    expect(session.getSnapshot().announcement).toBeNull();
+    const first = announceOne(session, clock);
+    expect(first).toBeGreaterThan(0);
+  });
+});

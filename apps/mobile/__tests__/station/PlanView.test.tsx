@@ -11,7 +11,7 @@ import { deserializeStation } from '@kinfall/core/station/codec';
 import { STATION_CONTENT } from '@kinfall/core/station/content';
 import { ORDERS_PER_SHIFT } from '@kinfall/core/station/state';
 import type { Fixture } from '@kinfall/core/station/fixtures';
-import { BackHandler, Dimensions } from 'react-native';
+import { AccessibilityInfo, BackHandler, Dimensions, Platform } from 'react-native';
 
 import { LangContext } from '../../src/platform/LangContext';
 import { PlanView } from '../../src/screens/station/PlanView';
@@ -88,6 +88,13 @@ async function renderStation(fixture?: Fixture, raw?: string): Promise<Rig> {
 
 const cell = (slot: number) => screen.getByTestId(`station-slot-${slot}`);
 const message = () => screen.getByTestId('station-message');
+type TextNode = { children?: Array<TextNode | string> };
+const textOf = (e: TextNode): string => (e.children ?? []).map((c) => (typeof c === 'string' ? c : textOf(c))).join('');
+/** The text the live message line shows ('' when the rail, and so the line, is not on screen). */
+const messageText = () => {
+  const m = screen.queryByTestId('station-message');
+  return m ? textOf(m as unknown as TextNode) : '';
+};
 const actionsOf = (session: StationSession) => session.getSnapshot().actions;
 /** Index (in the snapshot's actions, which the testIDs follow) of the first order matching `pick`. */
 function indexOf(session: StationSession, pick: (a: SlotAction) => boolean): number {
@@ -250,6 +257,9 @@ describe('station plan', () => {
     await answerLater(() => user.press(screen.getByTestId('station-abandon-confirm-yes')));
     expect(session.getSnapshot().station!.orders).toBe(ORDERS_PER_SHIFT);
     expect(session.getSnapshot().selected).toBeNull();
+    // The old campaign's "done" line does not follow into the new one.
+    expect(session.getSnapshot().announcement).toBeNull();
+    expect(messageText()).toBe('');
     expect(screen.queryByTestId('station-abandon-confirm')).toBeNull();
     expect(onExit).not.toHaveBeenCalled();
     await act(() => session.whenIdle());
@@ -326,8 +336,12 @@ describe('station plan', () => {
     const user = userEvent.setup();
     const { session, rerender } = await renderStation('t1one');
     await user.press(cell(5));
+    await user.press(screen.getByTestId(`station-order-${indexOf(session, (a) => a.enabled && a.order.type === 'assign')}`));
+    expect(messageText()).not.toBe('');
     const arrival = session.getSnapshot().arrival;
     await rerender('es');
+    // The English line of the last order is gone, not left behind in the Spanish plan.
+    expect(messageText()).toBe('');
     expect(session.getSnapshot().selected).toBe(5);
     expect(session.getSnapshot().arrival).toBe(arrival);
     const label = session.getSnapshot().station!.slots[5]!.label;
@@ -344,6 +358,30 @@ describe('station plan', () => {
     await rerender('es');
     expect(screen.getByText('No se pudo leer la estación guardada.')).toBeTruthy();
     expect(screen.getByText('Descartarla')).toBeTruthy();
+  });
+});
+
+describe('station message on iOS (no live regions)', () => {
+  it('speaks an announcement once, also when the layout flips between console and fallback', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const speak = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    // The preset's mock keeps the calls of earlier tests; count only this one's.
+    speak.mockClear();
+    const user = userEvent.setup();
+    const { session } = await renderStation('fresh');
+    await user.press(cell(3));
+    await user.press(screen.getByTestId(`station-order-${indexOf(session, (a) => a.enabled && a.order.type === 'assign')}`));
+    const text = session.getSnapshot().announcement!.text;
+    expect(speak.mock.calls.filter(([m]) => m === text)).toHaveLength(1);
+    // 200% text: the fallback layout re-mounts the rail and its message line.
+    for (const fontScale of [2, 1]) {
+      await act(async () => {
+        Dimensions.set({ window: { width: 360, height: 640, scale: 2.625, fontScale }, screen: { width: 360, height: 640, scale: 2.625, fontScale } });
+      });
+      expect(messageText()).toBe(text);
+    }
+    expect(screen.queryByTestId('station-rail-scroll')).toBeTruthy();
+    expect(speak.mock.calls.filter(([m]) => m === text)).toHaveLength(1);
   });
 });
 

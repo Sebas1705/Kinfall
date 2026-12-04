@@ -133,6 +133,11 @@ export function createStationSession(deps: StationSessionDeps): StationSession {
   };
 
   const arrive = (focus: boolean) => (focus && !refreshing ? snap.arrival + 1 : snap.arrival);
+  /**
+   * A new screen (a focused arrival) starts with an empty message line: the last order's line belongs
+   * to the plan it was given on. `announced` is never reset, so the next message still gets a new `n`.
+   */
+  const fresh = (focus: boolean) => (focus && !refreshing ? { announcement: null } : {});
 
   const writeFailed = (error: string) => {
     if (saveFailing) return;
@@ -151,13 +156,13 @@ export function createStationSession(deps: StationSessionDeps): StationSession {
   function makeUi(c: () => StationController): StationUi {
     return {
       showStation(m, opts) {
-        set({ view: 'station', station: m, shift: null, end: null, selected: c().selected(), actions: c().actions(), arrival: arrive(opts.focus) });
+        set({ view: 'station', station: m, shift: null, end: null, selected: c().selected(), actions: c().actions(), arrival: arrive(opts.focus), ...fresh(opts.focus) });
       },
       showShift(m) {
-        set({ view: 'shift', station: null, shift: m, end: null, selected: null, actions: [], arrival: arrive(true) });
+        set({ view: 'shift', station: null, shift: m, end: null, selected: null, actions: [], arrival: arrive(true), ...fresh(true) });
       },
       showEnd(m) {
-        set({ view: 'end', station: null, shift: null, end: m, selected: null, actions: [], arrival: arrive(true) });
+        set({ view: 'end', station: null, shift: null, end: m, selected: null, actions: [], arrival: arrive(true), ...fresh(true) });
       },
       showSavePrompt(kind, error) {
         if (kind === 'unavailable') {
@@ -167,7 +172,7 @@ export function createStationSession(deps: StationSessionDeps): StationSession {
           set({ saveWarning: error });
           return;
         }
-        set({ view: 'corrupt', station: null, shift: null, end: null, selected: null, actions: [], arrival: arrive(true) });
+        set({ view: 'corrupt', station: null, shift: null, end: null, selected: null, actions: [], arrival: arrive(true), ...fresh(true) });
       },
       announce(message) {
         set({ announcement: { n: ++announced, text: message } });
@@ -182,8 +187,8 @@ export function createStationSession(deps: StationSessionDeps): StationSession {
   async function doOpen(): Promise<void> {
     const gen = ++generation;
     controller = null;
-    if (snap.view !== 'loading') {
-      set({ view: 'loading', station: null, shift: null, end: null, selected: null, actions: [] });
+    if (snap.view !== 'loading' || snap.announcement !== null) {
+      set({ view: 'loading', station: null, shift: null, end: null, selected: null, actions: [], announcement: null });
     }
     // Never read the slot under writes of the previous controller that have not landed yet.
     const previous = slot;
@@ -263,7 +268,11 @@ export function createStationSession(deps: StationSessionDeps): StationSession {
       if (!c) return;
       refreshing = true;
       try {
-        batch(() => c.refresh());
+        // The last line was written in the old language: drop it rather than leave it untranslated.
+        batch(() => {
+          if (snap.announcement !== null) set({ announcement: null });
+          c.refresh();
+        });
       } finally {
         refreshing = false;
       }
