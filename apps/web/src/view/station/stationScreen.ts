@@ -34,27 +34,22 @@ let nextId = 0;
 const REPEAT_GUARD_MS = 400;
 const lastActs = new WeakMap<HTMLElement, { key: string; at: number }>();
 const sheets = new WeakMap<HTMLElement, SheetHandle>();
-/** The abandon question ignores its yes this long: a second tap or a held key is not an answer to it. */
-const ARM_MS = 500;
 
 /**
  * Asks before dropping the campaign. The question takes the place of its trigger, so a double tap or double click
- * must not reach the destructive button: it opens away from the spot that was activated, and it only answers to a
- * single activation made once the question has been up for a moment.
+ * must not reach the destructive button: besides the shared guard of confirmInline, it opens away from the spot that
+ * was activated.
  */
 function askAbandon(trigger: HTMLButtonElement, onYes: () => void): void {
   const spot = trigger.getBoundingClientRect();
   const rail = trigger.closest('.screen-rail')!;
-  const at = performance.now();
   confirmInline(trigger, {
     question: t('station.abandonAsk'),
     yes: t('station.abandonYes'),
     no: t('station.abandonNo'),
     yesAction: 'abandon-yes',
     noAction: 'abandon-no',
-    onYes: (e) => {
-      if (performance.now() - at >= ARM_MS && (e as MouseEvent).detail < 2) onYes();
-    },
+    onYes: () => onYes(),
   });
   // Where the question lands depends on how the rail is anchored (scrolled to its end, centred or from the top).
   // Its buttons are stacked with at least the trigger's height between them, so in one of the two orders the

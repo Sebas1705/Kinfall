@@ -24,7 +24,9 @@ import { fileURLToPath } from 'node:url';
 // Lowered to 38_300 after the final review: registerStrings moved out of i18n.ts into the station chunk (-109 from
 // 38_388), so the saving does not become the next feature's headroom. Measured 38_298, with the busy style of the hub's
 // Play button (+19). Two bytes of headroom: a change of lazy chunk hashes or of zlib can move the figure by that much.
-const BUDGET = 38_300;
+// Raised to 38_440 for the shared guard of confirmInline against a double activation (arming delay, longer on the
+// trigger's former spot, multiple clicks): measured 38_436 (+138).
+const BUDGET = 38_440;
 // The plan allows the station to grow the initial load by 150 B over the 0.4.0 measurement. Reported on every
 // run; the line says so when the allowance is exceeded.
 const BASE_0_4_0 = 37_768;
@@ -34,7 +36,7 @@ const MAX_GROWTH = 150;
 // (+130, to 21_496) and the final review's features (+853: the named event and its default, accepted-order
 // announcements, the unstaffed note, legend and hint, abandon with confirm, rail focus, the portrait rail CSS; es+en).
 // Then 22_570 (+221): the abandon question guarded against a double activation (arming delay, stacked buttons ordered
-// away from the spot that was activated).
+// away from the spot that was activated). Now 22_540 (-30): the arming delay lives in the shared confirmInline.
 const STATION_BUDGET = 22_650;
 const ART_BUDGET = 60_000;
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');

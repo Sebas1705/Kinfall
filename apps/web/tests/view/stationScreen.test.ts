@@ -360,7 +360,9 @@ describe('abandon campaign', () => {
     const spy = vi.spyOn(controller, 'newCampaign');
     press(station.querySelector('[data-action="abandon"]')!);
     const yes = () => station.querySelector<HTMLButtonElement>('[data-action="abandon-yes"]')!;
-    const click = (detail: number) => yes().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }));
+    // A pointer click away from the trigger's former spot (jsdom reports that spot as the origin).
+    const click = (detail: number) =>
+      yes().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail, clientX: 300, clientY: 300 }));
     return { controller, station, spy, yes, click };
   }
   afterEach(() => vi.useRealTimers());
@@ -379,12 +381,12 @@ describe('abandon campaign', () => {
     const { station, spy, yes, click } = ask();
     click(1);
     vi.advanceTimersByTime(300);
-    click(0); // a held or repeated key
+    click(1); // a second tap
     expect(spy).not.toHaveBeenCalled();
     expect(yes()).not.toBeNull();
     expect(station.textContent).toContain(t('station.orders', { n: 3 }));
     vi.advanceTimersByTime(300);
-    click(0); // a deliberate Enter or Space
+    click(1); // a deliberate answer
     expect(spy).toHaveBeenCalledTimes(1);
   });
 

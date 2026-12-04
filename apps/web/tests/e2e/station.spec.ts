@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { setLanguage, tabTo } from './run-helpers';
+import { answerYes, setLanguage, tabTo } from './run-helpers';
 import { openStationWithForecast, STATION_SAVE_KEY } from './station-helpers';
 
 const grid = (page: Page) => page.locator('#screen-station [role="grid"]');
@@ -151,7 +151,7 @@ test('station: a corrupt save offers to discard it, keeping it is the default', 
   await page.locator('[data-action="discard-no"]').click();
   expect(await saved(page)).toBe('{not a station');
   await page.locator('[data-action="discard"]').click();
-  await page.locator('[data-action="discard-yes"]').click();
+  await answerYes(page.locator('[data-action="discard-yes"]'));
   await expect(grid(page)).toBeVisible();
   expect(await saved(page)).not.toBe('{not a station');
 });
