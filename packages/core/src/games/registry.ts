@@ -15,7 +15,7 @@ export interface GameDef {
 
 export const GAMES: readonly GameDef[] = [
   { id: 'kinfall', status: 'playable', nameKey: 'hub.game.kinfall.name', taglineKey: 'hub.game.kinfall.tagline' },
-  { id: 'simulator', status: 'soon', nameKey: 'hub.game.simulator.name', taglineKey: 'hub.game.simulator.tagline' },
+  { id: 'simulator', status: 'playable', nameKey: 'hub.game.simulator.name', taglineKey: 'hub.game.simulator.tagline' },
   { id: 'survival', status: 'soon', nameKey: 'hub.game.survival.name', taglineKey: 'hub.game.survival.tagline' },
 ];
 

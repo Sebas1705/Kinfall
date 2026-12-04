@@ -1,0 +1,109 @@
+# Station smoke flow: hub -> Station card -> Play -> the plan of shift 1 -> select a cell, one order -> End shift ->
+# the report (Continue shows the rest, Continue again moves on) -> the plan of shift 2 -> Games (Settings) -> the hub
+# -> Play again -> the same campaign, still on shift 2.
+# Every step finds elements by testID (Android resource-id), so it works in Spanish and English. The campaign seed is
+# random, but the start (modules, crew, Orders) is the scenario's and shift 1 cannot lose, so the taps hold for any
+# seed. __tests__/station/campaignPath.test.tsx plays the same taps in Jest and fails if that stops being true.
+# Tap guards the flow waits through: orders and End shift ignore taps for 400 ms after the plan arrives, and Continue
+# for 400 ms after the report arrives, again after a press showed the rest and again when the ticks finish by
+# themselves (retryTapIfNoChange taps again when nothing moved).
+appId: es.sebas1705.kinfall
+name: Station smoke
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "hub-screen"
+    timeout: 60000
+
+# Hub: focus the Station card, then Play (no save yet: the station starts a campaign).
+- tapOn:
+    id: "game-simulator"
+- tapOn:
+    id: "hub-play"
+- extendedWaitUntil:
+    visible:
+      id: "station-screen"
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: "station-plan"
+    timeout: 10000
+- assertVisible:
+    id: "station-heading"
+    text: ".*(Shift 1 of|Turno 1 de).*"
+
+# Select the greenhouse (slot 3, built at the start) and give the first enabled order the rail offers for it.
+- tapOn:
+    id: "station-slot-3"
+- extendedWaitUntil:
+    visible:
+      id: "station-selected"
+    timeout: 5000
+- tapOn:
+    id: "station-order-\\d+"
+    enabled: true
+    index: 0
+    retryTapIfNoChange: true
+
+# End the shift: the report plays its ticks.
+- tapOn:
+    id: "station-end-shift"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible:
+      id: "station-shift"
+    timeout: 10000
+# Continue twice: the first press shows the whole report (or, once it is complete, leaves it), the next one moves on.
+# The ticks keep the screen changing while they play, so a press the arm ignored is not seen as "no change": the loop
+# presses until the report is gone.
+- repeat:
+    times: 6
+    while:
+      visible:
+        id: "station-shift"
+    commands:
+      - tapOn:
+          id: "station-continue"
+          retryTapIfNoChange: true
+          optional: true
+
+# The plan of shift 2.
+- extendedWaitUntil:
+    visible:
+      id: "station-plan"
+    timeout: 10000
+- assertVisible:
+    id: "station-heading"
+    text: ".*(Shift 2 of|Turno 2 de).*"
+
+# Back to the hub: Games lives in the Settings sheet (under the settings, so scroll to it).
+- tapOn:
+    id: "hud-settings"
+- scrollUntilVisible:
+    element:
+      id: "station-games"
+    direction: DOWN
+- tapOn:
+    id: "station-games"
+- extendedWaitUntil:
+    visible:
+      id: "hub-screen"
+    timeout: 10000
+
+# Re-open: the hub remembers the Station card, and the save brings back shift 2.
+- assertVisible:
+    id: "game-simulator"
+    checked: true
+- tapOn:
+    id: "hub-play"
+- extendedWaitUntil:
+    visible:
+      id: "station-plan"
+    timeout: 10000
+- assertVisible:
+    id: "station-heading"
+    text: ".*(Shift 2 of|Turno 2 de).*"

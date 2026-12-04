@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import {
   MAX_ACTIONS,
   SAVE_KEY,
+  answerYes,
   continueSavedRun,
   playWithKeyboard,
   readSave,
@@ -111,7 +112,7 @@ test.describe('run flow', () => {
 
     await page.locator('#screen-title [data-action="discard"]').click();
     await expect(page.locator('#screen-title [data-action="discard-cancel"]')).toBeFocused();
-    await page.locator('#screen-title [data-action="discard-yes"]').click();
+    await answerYes(page.locator('#screen-title [data-action="discard-yes"]'));
 
     await expect(page.locator('#screen-title .notice')).toHaveCount(0);
     await expect(page.locator('#screen-title [data-action="continue"]')).toBeDisabled();
@@ -156,7 +157,7 @@ test.describe('run flow', () => {
     const sheet = page.getByRole('dialog');
     await sheet.locator('[data-action="abandon"]').click();
     await expect(sheet.locator('[data-action="abandon-no"]')).toBeFocused();
-    await sheet.locator('[data-action="abandon-yes"]').click();
+    await answerYes(sheet.locator('[data-action="abandon-yes"]'));
 
     await expect(page.locator('#screen-title')).toBeVisible();
     await expect(page.locator('#screen-title [data-screen-heading]')).toBeFocused();

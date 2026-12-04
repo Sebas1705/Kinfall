@@ -13,6 +13,7 @@ import type { RunSession } from '../../src/run/session';
 import { RunSessionProvider } from '../../src/run/useRunSession';
 import { RunScreen } from '../../src/screens/RunScreen';
 import { firstNode, freshRun, makeSession, memoryStorage, RUN_KEY, STARTER, type MemoryStorage } from '../../test-support/runFixtures';
+import { answerLater } from '../../test-utils/answerLater';
 
 type BackFn = Parameters<typeof BackHandler.addEventListener>[1];
 /** Calls a back handler the way BackHandler does (the event carries nothing we read). */
@@ -206,7 +207,7 @@ describe('map screen', () => {
     expect(session.getSnapshot().run).not.toBeNull();
 
     await user.press(screen.getByTestId('abandon'));
-    await user.press(screen.getByTestId('abandon-confirm-yes'));
+    await answerLater(() => user.press(screen.getByTestId('abandon-confirm-yes')));
     expect(onExit).toHaveBeenCalledTimes(1);
     await session.whenIdle();
     expect(session.getSnapshot().run).toBeNull();

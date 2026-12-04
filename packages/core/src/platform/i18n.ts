@@ -2,6 +2,7 @@ import type { MoveDef, SpeciesDef } from '../content';
 import type { NodeType, RunEvent } from '../sim/run/types';
 import type { BattleEvent, Side } from '../sim/state';
 import { STRINGS, type Lang, type StringKey } from './strings';
+import type { StationStringKey } from './strings.station';
 
 export type { Lang, StringKey } from './strings';
 export { STRINGS } from './strings';
@@ -29,7 +30,7 @@ export interface I18n {
   getLang(): Lang;
   /** Saves the choice (storage failures are swallowed) and calls `onChange` when the language changed. */
   setLang(lang: Lang): void;
-  t(key: StringKey, params?: Record<string, string | number>): string;
+  t(key: StringKey | StationStringKey, params?: Record<string, string | number>): string;
 }
 
 export function isLang(value: unknown): value is Lang {
@@ -52,8 +53,10 @@ function startLang({ storage, detect }: I18nOptions): Lang {
   return 'en';
 }
 
-function translate(lang: Lang, key: StringKey, params?: Record<string, string | number>): string {
-  const template = STRINGS[lang][key];
+function translate(lang: Lang, key: StringKey | StationStringKey, params?: Record<string, string | number>): string {
+  // A lazily registered key read before its chunk registered it falls back to English, then to the key.
+  const table = STRINGS[lang] as Record<string, string>;
+  const template = table[key] ?? (STRINGS.en as Record<string, string>)[key] ?? key;
   if (!params) return template;
   return template.replace(/\{(\w+)\}/g, (whole, name: string) => (name in params ? String(params[name]) : whole));
 }
@@ -95,7 +98,7 @@ export function setLang(lang: Lang): void {
   active.setLang(lang);
 }
 
-export function t(key: StringKey, params?: Record<string, string | number>): string {
+export function t(key: StringKey | StationStringKey, params?: Record<string, string | number>): string {
   return active.t(key, params);
 }
 

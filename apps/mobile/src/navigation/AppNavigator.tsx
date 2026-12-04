@@ -1,6 +1,8 @@
-// One native stack: Hub -> Title -> Run, plus the dev screens (hello core, gallery, self test). The Run
-// route draws every run phase itself, so the stack never grows during a run. Headers are off: each
-// screen has its own heading, and the Run route has no back button (Android back asks to abandon).
+// One native stack: Hub -> Title -> Run (Kinfall), Hub -> Station (the station simulator), plus the dev
+// screens (hello core, gallery, self test). The Run and Station routes draw every phase of their game
+// themselves, so the stack never grows during a game. Headers are off: each screen has its own heading,
+// and the Run route has no back button (Android back asks to abandon); in the Station Android back
+// leaves for the hub once there is nothing to undo (the save stays).
 import {
   createNavigationContainerRef,
   DarkTheme,
@@ -20,6 +22,7 @@ import { HubScreen } from '../screens/HubScreen';
 import { RunScreen } from '../screens/RunScreen';
 import Gallery from '../screens/Gallery';
 import SelfTest from '../screens/SelfTest';
+import { StationScreen } from '../screens/station/StationScreen';
 import { TitleScreen } from '../screens/TitleScreen';
 import { DARK, LIGHT } from '../theme';
 
@@ -27,6 +30,7 @@ export type RootStackParamList = {
   Hub: undefined;
   Title: undefined;
   Run: undefined;
+  Station: undefined;
   Hello: undefined;
   Gallery: undefined;
   /** `autoRun` > 0 runs the self test on mount; a new number reruns it. */
@@ -43,9 +47,13 @@ export interface AppNavigatorProps {
   onReady?: () => void;
 }
 
-/** Playing a game opens its own first screen; Kinfall is the only playable game, and its first screen is the title. */
+/** Playing a game opens its own first screen: Kinfall's title, or the station (which opens its save itself). */
 function HubRoute({ navigation }: NativeStackScreenProps<RootStackParamList, 'Hub'>) {
-  return <HubScreen onPlay={() => navigation.navigate('Title')} />;
+  return <HubScreen onPlay={(id) => (id === 'simulator' ? navigation.navigate('Station') : navigation.navigate('Title'))} />;
+}
+
+function StationRoute({ navigation }: NativeStackScreenProps<RootStackParamList, 'Station'>) {
+  return <StationScreen onExit={() => navigation.popTo('Hub')} />;
 }
 
 function TitleRoute({ navigation, devTools }: NativeStackScreenProps<RootStackParamList, 'Title'> & { devTools: boolean }) {
@@ -114,6 +122,7 @@ export function AppNavigator({ devTools = __DEV__, onReady }: AppNavigatorProps)
         <Stack.Screen name="Hub" component={HubRoute} />
         <Stack.Screen name="Title">{(props) => <TitleRoute {...props} devTools={devTools} />}</Stack.Screen>
         <Stack.Screen name="Run" component={RunRoute} options={{ gestureEnabled: false }} />
+        <Stack.Screen name="Station" component={StationRoute} />
         <Stack.Screen name="Hello" component={HelloRoute} />
         <Stack.Screen name="Gallery" component={GalleryRoute} />
         <Stack.Screen name="SelfTest" component={SelfTestRoute} />

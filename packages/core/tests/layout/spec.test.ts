@@ -14,7 +14,7 @@ import {
   type ScreenId,
 } from '../../src/layout/spec';
 
-const SCREENS: ScreenId[] = ['title', 'map', 'battle', 'event', 'end', 'hub'];
+const SCREENS: ScreenId[] = ['title', 'map', 'battle', 'event', 'end', 'hub', 'station', 'shift'];
 
 const MATRIX: [string, number, number, number, Orientation][] = [
   ['320x640 @1.0', 320, 640, 1, 'portrait'],
@@ -205,7 +205,7 @@ describe('per-screen budgets', () => {
     Object.fromEntries(SCREENS.map((s) => [s, layoutSpec({ width, height, textScale }, s).mode]));
   const C = 'console';
   const F = 'fallback';
-  const all = (m: LayoutMode) => ({ title: m, map: m, battle: m, event: m, end: m, hub: m });
+  const all = (m: LayoutMode) => ({ title: m, map: m, battle: m, event: m, end: m, hub: m, station: m, shift: m });
 
   // screen x window x scale -> mode, spelled out so a budget regression shows up here.
   const TABLE: [string, number, number, number, Record<ScreenId, LayoutMode>][] = [
@@ -220,15 +220,15 @@ describe('per-screen budgets', () => {
     ['320x640 @1.3', 320, 640, 1.3, all(C)],
     ['360x640 @1.0', 360, 640, 1, all(C)],
     ['360x640 @1.3', 360, 640, 1.3, all(C)],
-    ['360x640 @1.5', 360, 640, 1.5, { title: F, map: F, battle: F, event: F, end: C, hub: F }],
+    ['360x640 @1.5', 360, 640, 1.5, { title: F, map: F, battle: F, event: F, end: C, hub: F, station: F, shift: F }],
     ['360x640 @2.0', 360, 640, 2, all(F)],
     ['600x800 @1.0', 600, 800, 1, all(C)],
     ['600x800 @1.3', 600, 800, 1.3, all(C)],
-    ['600x800 @2.0', 600, 800, 2, { title: F, map: F, battle: F, event: F, end: C, hub: F }],
+    ['600x800 @2.0', 600, 800, 2, { title: F, map: F, battle: F, event: F, end: C, hub: F, station: F, shift: F }],
     ['411x914 @1.5', 411, 914, 1.5, all(C)],
-    ['411x914 @2.0', 411, 914, 2, { title: F, map: F, battle: F, event: F, end: C, hub: F }],
-    ['640x360 @1.5', 640, 360, 1.5, { title: F, map: F, battle: F, event: F, end: C, hub: C }],
-    ['914x411 @1.5', 914, 411, 1.5, { title: C, map: F, battle: C, event: C, end: C, hub: C }],
+    ['411x914 @2.0', 411, 914, 2, { title: F, map: F, battle: F, event: F, end: C, hub: F, station: F, shift: F }],
+    ['640x360 @1.5', 640, 360, 1.5, { title: F, map: F, battle: F, event: F, end: C, hub: C, station: F, shift: F }],
+    ['914x411 @1.5', 914, 411, 1.5, { title: C, map: F, battle: C, event: C, end: C, hub: C, station: F, shift: F }],
     ['800x1280 @1.0', 800, 1280, 1, all(C)],
     ['800x1280 @2.0', 800, 1280, 2, all(C)],
     ['1280x800 @1.0', 1280, 800, 1, all(C)],
@@ -299,5 +299,26 @@ describe('the hub screen', () => {
   it('has a budget for both orientations', () => {
     expect(MIN_BUDGET.hub.landscape).toBeGreaterThan(0);
     expect(MIN_BUDGET.hub.portrait).toBeGreaterThan(0);
+  });
+});
+
+describe('the station screens', () => {
+  const modeOf = (screen: 'station' | 'shift', w: number, h: number, scale: number) =>
+    layoutSpec({ width: w, height: h, textScale: scale }, screen).mode;
+
+  it('accepts the new ids with a budget for both orientations', () => {
+    for (const id of ['station', 'shift'] as const) {
+      expect(MIN_BUDGET[id].landscape).toBeGreaterThan(0);
+      expect(MIN_BUDGET[id].portrait).toBeGreaterThan(0);
+    }
+  });
+
+  it.each(['station', 'shift'] as const)('%s is a console at 640x360 text 1.0', (id) => {
+    expect(modeOf(id, 640, 360, 1)).toBe('console');
+  });
+
+  it.each(['station', 'shift'] as const)('%s falls back above its budget (640x360 at 2.0, 360x640 at 1.5)', (id) => {
+    expect(modeOf(id, 640, 360, 2)).toBe('fallback');
+    expect(modeOf(id, 360, 640, 1.5)).toBe('fallback');
   });
 });

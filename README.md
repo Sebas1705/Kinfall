@@ -51,12 +51,14 @@ npm test           # unit tests of core and web (Vitest projects)
 npm run test:mobile # unit tests of apps/mobile (Jest with jest-expo, runs on Node)
 npm run typecheck  # strict TypeScript check of the root config and every workspace (core src without DOM, core tests, mobile, web)
 npm run build      # production build into apps/web/dist/
-npm run size       # gzipped initial JS+CSS of apps/web/dist/ <= 30,546 bytes; lazy scene-art chunk <= 60,000
+npm run size       # gzipped initial JS+CSS of apps/web/dist/ <= 38,400 bytes; lazy chunks: scene art <= 60,000, station <= 21,500
 npm run test:e2e   # end-to-end, determinism and accessibility specs (Playwright, apps/web/tests/e2e)
 npm run bots       # bot statistics over many runs (npm run bots -- 300: 300 seeds x 3 starters)
 npm run golden:update # regenerate packages/core/tests/golden/battle.golden.json (review the diff before committing it)
 npm run golden:runs   # regenerate packages/core/tests/golden/run.golden.json (review the diff before committing it)
 npm run golden:art    # regenerate packages/core/tests/golden/art.golden.json (scene art hashes; review the preview first)
+npm run golden:station # regenerate packages/core/tests/golden/station.golden.json (review the diff before committing it)
+npm run bots:station  # station bot statistics (500 seeds per policy and mode)
 npm run art:preview   # write packages/core/art-preview.html with every sprite (git-ignored)
 ```
 
@@ -70,7 +72,7 @@ Per app:
 
 ## Playing the web game
 
-Run `npm run dev` and open the page. The page opens on the game hub (Kinfall, plus two coming-soon cards; the last game you played is focused); **Play** on Kinfall opens the title screen, which starts a run (an Expedition): pick a starter, keep or type a seed, and choose **New run**. A run is three zones of node maps (wild creatures, elites, shrines, caches, mysteries and a boss per zone). Between battles you recruit defeated creatures, rest or evolve at shrines, and a creature that faints is lost for the run. `?seed=NAME` prefills the seed: the same seed and the same choices always give the same run. The hub is only the default entry: `/?game=kinfall` and any URL with `?seed=` skip it and open Kinfall's title directly, and `?mode=battle` opens the demo battle page without the hub (an unknown `?game=` value shows the hub). The Android app has no game URLs (the self-test link aside) and always opens on the hub.
+Run `npm run dev` and open the page. The page opens on the game hub (Kinfall and the Station, plus one coming-soon card; the last game you played is focused). **Play** on Station, or `/?game=simulator`, opens the second game, a turn-based space station manager with a provisional name, its own save (`kinfall.station.v1`) and a lazy chunk: see [docs/station.md](docs/station.md). **Play** on Kinfall opens the title screen, which starts a run (an Expedition): pick a starter, keep or type a seed, and choose **New run**. A run is three zones of node maps (wild creatures, elites, shrines, caches, mysteries and a boss per zone). Between battles you recruit defeated creatures, rest or evolve at shrines, and a creature that faints is lost for the run. `?seed=NAME` prefills the seed: the same seed and the same choices always give the same run. The hub is only the default entry: `/?game=kinfall` and any URL with `?seed=` skip it and open Kinfall's title directly, and `?mode=battle` opens the demo battle page without the hub (an unknown `?game=` value shows the hub). The Android app has no game URLs (the self-test link aside) and always opens on the hub, with the same three cards: **Play** on Station (Estación) opens the station on Android too, with its own save; how its screens work and differ from the web is in [docs/station.md](docs/station.md#screens-android).
 
 Play with the keyboard (Tab or arrows, Enter to confirm) or by clicking or tapping; in battle a gamepad also works. The page is available in Spanish and English and has a reduced-motion toggle and a text-size slider.
 
@@ -119,6 +121,8 @@ Caches: npm through `actions/setup-node`, Gradle through `gradle/actions/setup-g
 - `art.spec.ts`: the scene art stays decorative (battle canvas and HUD plates hidden from assistive technology, nothing focusable), the title logo is an image named "Kinfall", reduced motion (system or the page's toggle) stills the art and stops the battle ticker, and a full battle plays to its result with motion on.
 - `a11y.spec.ts` and `run-a11y.spec.ts`: axe (WCAG 2.2 AA and best practice) on the battle, title, map, event and end screens in light/dark, en/es, 320 and 1000 px at text size 150%. They also check horizontal overflow, 44x44 px targets at 320 px, node types named in text and focus after each screen change.
 
+The hub and the console layout have their own specs (`hub.spec.ts`, `layout.spec.ts`), as does the station (`station*.spec.ts`, see [docs/station.md](docs/station.md#tests)).
+
 Notes:
 
 - If a dev server from another project already holds port 5199, stop it first: outside CI, Playwright reuses whatever answers on that port.
@@ -135,10 +139,12 @@ Notes:
 | 2 | Run loop: node maps over three zones, party, recruiting, shrines and evolution, bosses, score, autosave and resume, title/map/event/end screens, run bot and golden runs | Done (balance not tuned) |
 | RN | React Native app on the shared core: [plan](docs/superpowers/plans/2026-11-16-react-native-app.md), tasks 1-10 executed on branch `rn-monorepo` (not merged, not pushed) | Done, with device checks pending ([owner steps](docs/owner-steps.md)) |
 | 3-5 | Content and balance, community features, release | Not started |
+| Station | Second game: core simulation (S1) and web screens (S2), on branch `feat/station-web` (not merged); Android screens (S3), content, balance and daily scenario (S4), release (S5) | S1 and S2 done, [device checks pending](docs/owner-steps.md#real-phone-checks-for-the-web-station); S3-S5 not started |
 
 ## Documentation
 
 - [docs/adr/](docs/adr/README.md): architecture decision records ([0001: shared core, two shells](docs/adr/0001-shared-core-two-shells.md)).
+- [docs/station.md](docs/station.md): the station game (rules, screens, save slot, lazy chunk) and its [QA note](docs/superpowers/notes/2026-12-03-station-web-qa.md).
 - [docs/owner-steps.md](docs/owner-steps.md): what was not verified and what only the owner can do.
 - [docs/distribution.md](docs/distribution.md): Android release build, signing, Doppler secrets, versioning and Firebase App Distribution.
 - [Creature roguelike design spec](docs/superpowers/specs/2026-11-14-creature-roguelike-design.md), the [plans](docs/superpowers/plans/) and the [phase 3 handoff](docs/superpowers/notes/2026-11-16-phase-3-handoff.md).

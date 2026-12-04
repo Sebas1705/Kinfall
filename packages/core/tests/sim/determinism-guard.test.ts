@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 /** Repository root: paths below are relative to it. */
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
-const SCANNED_DIRS = ['packages/core/src/sim', 'packages/core/src/content', 'packages/core/src/art', 'packages/core/src/models'];
+const SCANNED_DIRS = ['packages/core/src/sim', 'packages/core/src/content', 'packages/core/src/art', 'packages/core/src/models', 'packages/core/src/station'];
 /** Individual determinism-critical files outside those directories (the web app's demo team picker). */
 const SCANNED_FILES = ['apps/web/src/view/demo.ts'];
 const MIN_FILES = 6;

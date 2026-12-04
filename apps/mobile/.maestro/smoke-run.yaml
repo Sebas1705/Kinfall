@@ -78,8 +78,10 @@ env:
     visible:
       id: "abandon-confirm-yes"
     timeout: 5000
+# The app ignores yes just after the question opens (double-tap guard): tap again if nothing changed.
 - tapOn:
     id: "abandon-confirm-yes"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible:
       id: "title-screen"

@@ -148,7 +148,8 @@ export function usePlateText(): { text: string; muted: string } {
 export type FrameKind = 'button' | 'plate';
 
 export interface FramePressableProps {
-  children: ReactNode | ((state: { pressed: boolean; disabled: boolean; textColor: string }) => ReactNode);
+  /** A render function also gets the frame's text colour and its body colour (to back a glyph that crosses the border). */
+  children: ReactNode | ((state: { pressed: boolean; disabled: boolean; textColor: string; bodyColor: string }) => ReactNode);
   onPress?: () => void;
   disabled?: boolean;
   /** 'plate' dresses the main action (or the selected / current item) in the ornate plate. */
@@ -251,7 +252,7 @@ export function FramePressable({
           <>
             <FrameBackground frame={ring ? buttonOf('focused', theme, zone) : frame} outset={ring ? 3 : 0} icon={icon ?? null} iconLeft={padLeft} testID={icon ? iconTestID : undefined} />
             <View style={pressed && !disabled ? { transform: [{ translateY: cell.dp }] } : null}>
-              {typeof children === 'function' ? children({ pressed, disabled, textColor }) : children}
+              {typeof children === 'function' ? children({ pressed, disabled, textColor, bodyColor: frameBody(frame) }) : children}
             </View>
           </>
         );

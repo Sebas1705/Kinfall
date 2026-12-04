@@ -64,8 +64,12 @@ interface RevealScrollProps {
   onContentSizeChange?: (width: number, height: number) => void;
 }
 
-/** A vertical scroll area whose descendants can ask to be scrolled into view (useReveal). */
-function RevealScroll({ children, testID, scrollRef, contentPadding, maxWidth, style, onContentSizeChange }: RevealScrollProps) {
+/**
+ * A vertical scroll area whose descendants can ask to be scrolled into view (useReveal). The fallback's regions
+ * use it; a console region that may scroll (the station's corrupt-save rail) uses it too, so that an inline
+ * confirmation opening there scrolls fully into view.
+ */
+export function RevealScroll({ children, testID, scrollRef, contentPadding, maxWidth, style, onContentSizeChange }: RevealScrollProps) {
   const scroll = useRef<ScrollViewInstance | null>(null);
   const body = useRef<ComponentRef<typeof View>>(null);
   const offset = useRef(0);

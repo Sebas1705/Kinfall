@@ -17,6 +17,7 @@ import { TitleScreen } from '../../src/screens/TitleScreen';
 import { createAsyncRunStorage } from '@kinfall/core/platform/asyncRunStorage';
 import { closeTitleOptions, openTitleOptions, playFromHub } from '../../test-support/devTools';
 import { freshRun, makeSession, memoryStorage, RUN_KEY, type MemoryStorage } from '../../test-support/runFixtures';
+import { answerLater } from '../../test-utils/answerLater';
 
 async function renderTitle(session: RunSession, props: Partial<Parameters<typeof TitleScreen>[0]> = {}) {
   const onRunReady = jest.fn();
@@ -87,7 +88,7 @@ describe('title screen', () => {
     expect(storage.data.has(RUN_KEY)).toBe(true);
 
     await user.press(screen.getByTestId('discard'));
-    await user.press(screen.getByTestId('discard-confirm-yes'));
+    await answerLater(() => user.press(screen.getByTestId('discard-confirm-yes')));
     await waitFor(() => expect(screen.queryByTestId('corrupt-notice')).toBeNull());
     expect(storage.data.has(RUN_KEY)).toBe(false);
     expect(storage.removes).toBe(1);
@@ -242,7 +243,7 @@ describe('title screen language toggle (whole app)', () => {
     const behind = { includeHiddenElements: true };
     expect(screen.getByText('Elige un juego', behind)).toBeTruthy();
     expect(screen.getByText('Jugar', behind)).toBeTruthy();
-    expect(screen.getByText(/Simulador/, behind)).toBeTruthy();
+    expect(screen.getByText(/Estación/, behind)).toBeTruthy();
     expect(screen.queryByText('Choose a game', behind)).toBeNull();
     expect(screen.getByTestId('language-es').props.accessibilityState).toMatchObject({ checked: true });
     await waitFor(async () => expect(await AsyncStorage.getItem('webgames.lang')).toBe('es'));

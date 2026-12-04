@@ -899,6 +899,13 @@ button {
   border-color: var(--accent);
 }
 
+/* The hub's Play while a game's chunk loads (the attribute is removed afterwards). `wait`, and this spot, are what
+   fit the initial budget. */
+#hub-play[aria-busy] {
+  cursor: wait;
+  opacity: 0.7;
+}
+
 .primary:disabled {
   cursor: not-allowed;
   background: var(--surface-2);

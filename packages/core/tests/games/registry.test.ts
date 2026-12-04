@@ -32,16 +32,20 @@ describe('registry', () => {
     expect(isGameId(42)).toBe(false);
     expect(findGame('survival').id).toBe('survival');
     expect(isPlayable('kinfall')).toBe(true);
-    expect(isPlayable('simulator')).toBe(false);
+    expect(isPlayable('simulator')).toBe(true);
+    expect(isPlayable('survival')).toBe(false);
+    expect(findGame('simulator').status).toBe('playable');
+    expect(findGame('survival').status).toBe('soon');
   });
 });
 
 describe('initialFocus', () => {
-  it.each([undefined, 'nope', 42, 'simulator', null])('falls back to kinfall for %s', (v) => {
+  it.each([undefined, 'nope', 42, 'survival', null])('falls back to kinfall for %s', (v) => {
     expect(initialFocus(v)).toBe('kinfall');
   });
   it('keeps a playable last game', () => {
     expect(initialFocus('kinfall')).toBe('kinfall');
+    expect(initialFocus('simulator')).toBe('simulator');
   });
 });
 
@@ -49,7 +53,10 @@ describe('gameFromSearch', () => {
   it.each(['?game=kinfall', '?mode=battle', '?seed=ABC'])('%s is kinfall', (s) => {
     expect(gameFromSearch(s)).toBe('kinfall');
   });
-  it.each(['?game=unknown', '?game=simulator', ''])('%s is null', (s) => {
+  it('?game=simulator is simulator', () => {
+    expect(gameFromSearch('?game=simulator')).toBe('simulator');
+  });
+  it.each(['?game=unknown', '?game=survival', ''])('%s is null', (s) => {
     expect(gameFromSearch(s)).toBeNull();
   });
 });

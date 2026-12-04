@@ -1,24 +1,32 @@
-// Adaptive layouts and accessibility of every run screen: the five screens in the console shell
-// (fixed regions and no page scroll at 640x360 and 360x640, at text 100% and 130%; the pinned
-// fallback at 200% text), the reading order, the sheets opening from their HUD buttons and giving
+// Adaptive layouts and accessibility of every run screen and every station screen: the screens in the
+// console shell (fixed regions and no page scroll at 640x360 and 360x640, at text 100% and 130%; the
+// pinned fallback at 200% text), the reading order, the sheets opening from their buttons and giving
 // the focus back, the abandon confirmation in the Settings sheet, and a sweep that every touchable
-// element has a role, a name, its state and a 48dp target.
+// element has a role, a name, its state and a 48dp target. The station screens (plan, build sheet,
+// shift report, end, corrupt save) are swept in English and Spanish.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { CONTENT } from '@kinfall/core/content';
-import { effectiveTextScale, layoutSpec } from '@kinfall/core/layout/spec';
-import { setLang } from '@kinfall/core/platform/i18n';
+import { effectiveTextScale, layoutSpec, type ScreenId } from '@kinfall/core/layout/spec';
+import { setLang, type Lang } from '@kinfall/core/platform/i18n';
 import { serializeRun } from '@kinfall/core/sim/run/codec';
-import { AccessibilityInfo, BackHandler, Dimensions } from 'react-native';
+import { AccessibilityInfo, BackHandler, Dimensions, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { sampleRun, type SampleKind } from '../../src/dev/sampleRuns';
 import type { RunSession } from '../../src/run/session';
 import { RunSessionProvider } from '../../src/run/useRunSession';
 import { RunScreen } from '../../src/screens/RunScreen';
 import { HubScreen } from '../../src/screens/HubScreen';
+import { END_SHIFT_ARM_MS, primaryNeed as planPrimaryNeed } from '../../src/screens/station/planMetrics';
+import { CONTINUE_ARM_MS, TICK_MS } from '../../src/screens/station/shiftMetrics';
+import { StationScreen } from '../../src/screens/station/StationScreen';
 import { TitleScreen } from '../../src/screens/TitleScreen';
+import type { StationSession } from '../../src/station/session';
+import { StationSessionProvider } from '../../src/station/useStationSession';
 import { flush, mockAnimations, sessionInBattle } from '../../test-support/battleFixtures';
 import { makeSession, memoryStorage, RUN_KEY, STARTER } from '../../test-support/runFixtures';
+import { endedStorage, makeStationSession, STATION_KEY, stationStorage } from '../../test-support/stationFixtures';
 
 // Counts the stage directors made: one per mounted BattleView, so a rotation must not add one.
 const mockDirectorsCreated = { count: 0 };
@@ -107,9 +115,15 @@ const flat = (style: unknown) => Object.assign({}, ...[style].flat(5).filter(Boo
 const stageHeight = () => Number(flat(screen.getByTestId('battle-stage', { includeHiddenElements: true }).props.style).height);
 const textOf = (e: El): string => (e.children ?? []).map((c) => (typeof c === 'string' ? c : textOf(c))).join('');
 
-/** Every touchable must be named, have a role and state, and offer at least 48dp both ways. */
+/**
+ * Every touchable must be named, have a role and a state (disabled at least; checked for a radio), and be at least
+ * 48dp tall. A sheet's scrim is the one exception: it is kept out of the accessibility tree on purpose (its Close
+ * button is the accessible way out), so an element marked `accessible={false}` is skipped.
+ */
 function expectAccessibleTouchables() {
-  const touchables = hostElements(screen.root as unknown as El).filter((e) => typeof e.props.onClick === 'function' || typeof e.props.onResponderRelease === 'function');
+  const touchables = hostElements(screen.root as unknown as El).filter(
+    (e) => (typeof e.props.onClick === 'function' || typeof e.props.onResponderRelease === 'function') && e.props.accessible !== false,
+  );
   expect(touchables.length).toBeGreaterThan(0);
   for (const e of touchables) {
     const id = String(e.props.testID ?? textOf(e));
@@ -118,6 +132,8 @@ function expectAccessibleTouchables() {
     expect([id, name.trim().length > 0]).toEqual([id, true]);
     const style = flat(e.props.style);
     expect([id, Number(style.minHeight ?? style.height ?? 0) >= 48]).toEqual([id, true]);
+    const state = e.props.accessibilityState as Record<string, unknown> | undefined;
+    expect([id, typeof state?.disabled]).toEqual([id, 'boolean']);
     if (e.props.accessibilityRole === 'radio') expect(e.props.accessibilityState).toHaveProperty('checked');
   }
 }
@@ -697,5 +713,309 @@ describe('every touchable is named, has a role and state, and is at least 48dp',
       expect(s.props.importantForAccessibility).toBe('no-hide-descendants');
       expect(s.props.accessibilityElementsHidden).toBe(true);
     }
+  });
+});
+
+describe('station screens', () => {
+  type Kind = 'plan' | 'build' | 'report' | 'end' | 'corrupt';
+  const KINDS: Kind[] = ['plan', 'build', 'report', 'end', 'corrupt'];
+  const LANGS: Lang[] = ['en', 'es'];
+  /** Test id of each screen's root (the Screen's testID): its regions are `${root}-primary` and `${root}-actions`. */
+  const ROOT: Record<Kind, string> = { plan: 'station-plan', build: 'station-plan', report: 'station-shift', end: 'station-end', corrupt: 'station-corrupt' };
+  /** The layout id each screen asks the contract about. */
+  const SCREEN: Record<Kind, ScreenId> = { plan: 'station', build: 'station', report: 'shift', end: 'end', corrupt: 'station' };
+  /** Reading order: the HUD heading, a landmark of the primary region, a landmark of the rail. */
+  const ORDER: Record<Kind, [string, string, string]> = {
+    plan: ['station-heading', 'station-grid', 'station-rail'],
+    build: ['station-heading', 'station-grid', 'station-rail'],
+    report: ['station-heading', 'station-ticks', 'station-continue'],
+    end: ['station-heading', 'station-end-score', 'station-new-run'],
+    corrupt: ['station-heading', 'station-corrupt-text', 'station-discard'],
+  };
+  /**
+   * The scroll views a station screen may hold in the console layout, none of them the page: the primary regions'
+   * own (they keep their content's least height, so they only move when the system bars eat into the region), the
+   * plan rail's list of orders, the report's summary, the corrupt save's rail, and a sheet's body.
+   */
+  const INSET_SCROLLS = ['station-primary-scroll', 'station-shift-primary-scroll', 'station-end-primary-scroll'];
+  const allowedScroll = (id: string) =>
+    INSET_SCROLLS.includes(id) || ['station-rail-scroll', 'station-summary-scroll', 'station-corrupt-rail'].includes(id) || /-body$/.test(id);
+  const scrollIds = () =>
+    hostElements(screen.root as unknown as El)
+      .filter((e) => e.type === 'RCTScrollView')
+      .map((e) => String(e.props.testID));
+
+  const windows: Array<[string, Win]> = [
+    ['640x360', { width: 640, height: 360, fontScale: 1 }],
+    ['640x360 at 130%', { width: 640, height: 360, fontScale: 1.3 }],
+    ['360x640', { width: 360, height: 640, fontScale: 1 }],
+    ['360x640 at 130%', { width: 360, height: 640, fontScale: 1.3 }],
+  ];
+  const BIG: Win = { width: 360, height: 640, fontScale: 2 };
+  const planned = (kind: Kind, w: Win) => layoutSpec({ width: w.width, height: w.height, textScale: effectiveTextScale(w.fontScale, 1) }, SCREEN[kind]);
+  const all = { includeHiddenElements: true };
+
+  const advance = (ms: number) =>
+    act(async () => {
+      jest.advanceTimersByTime(ms);
+    });
+
+  /** A window change as the system sends it (Dimensions.get answers the new size too). */
+  async function resize(w: Win) {
+    windowIs(w);
+    await act(async () => {
+      Dimensions.set({ window: { ...w, scale: 2.625 }, screen: { ...w, scale: 2.625 } });
+    });
+  }
+
+  const emptySlot = (session: StationSession) => session.getSnapshot().station!.slots.findIndex((c) => c.state === 'empty');
+  const builtSlot = (session: StationSession) => session.getSnapshot().station!.slots.findIndex((c) => c.moduleId);
+
+  /**
+   * The station route showing `kind`: the plan of a built-up station ('late'), a fresh plan with the build sheet
+   * open on an empty slot, the whole report of a fresh plan's first shift, the end of a won campaign (the largest
+   * score) or a corrupt save. `insets` puts the screen in a safe area with those system bars.
+   */
+  async function showStation(kind: Kind, insets?: { top: number; bottom: number }): Promise<StationSession> {
+    const storage = kind === 'end' ? endedStorage('won') : stationStorage(kind === 'plan' ? 'late' : kind === 'corrupt' ? undefined : 'fresh');
+    if (kind === 'corrupt') storage.data.set(STATION_KEY, 'not a station');
+    const session = makeStationSession(storage, { now: 10_000 });
+    const route = (
+      <StationSessionProvider session={session}>
+        <StationScreen onExit={() => {}} />
+      </StationSessionProvider>
+    );
+    const { width, height } = Dimensions.get('window');
+    await render(
+      insets ? (
+        <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width, height }, insets: { ...insets, left: 0, right: 0 } }}>{route}</SafeAreaProvider>
+      ) : (
+        route
+      ),
+    );
+    await act(() => session.whenIdle());
+    if (kind === 'build') {
+      await fireEvent.press(screen.getByTestId(`station-slot-${emptySlot(session)}`));
+      expect(screen.getByTestId('station-build')).toBeTruthy();
+    }
+    if (kind === 'report') {
+      await advance(END_SHIFT_ARM_MS);
+      await fireEvent.press(screen.getByTestId('station-end-shift'));
+      expect(session.getSnapshot().view).toBe('shift');
+      // Reduced motion is on (beforeEach): the whole report is there; the wait covers the animation anyway.
+      await advance(CONTINUE_ARM_MS + 7 * TICK_MS);
+      expect(screen.getByTestId('station-summary')).toBeTruthy();
+    }
+    expect(session.getSnapshot().view).toBe(kind === 'end' ? 'end' : kind === 'corrupt' ? 'corrupt' : kind === 'report' ? 'shift' : 'station');
+    return session;
+  }
+
+  for (const lang of LANGS) {
+    for (const kind of KINDS) {
+      for (const [label, win] of windows) {
+        it(`${kind} in ${lang} at ${label}: console, no page scroll, the rail beside (landscape) or below (portrait) the primary region, every touchable 48dp`, async () => {
+          setLang(lang);
+          windowIs(win);
+          await showStation(kind);
+          const spec = planned(kind, win);
+          expect(spec.mode).toBe('console');
+          // No page scroll: every scroll view is one of the allowed ones, and the primary regions' own keep a least
+          // height within the region (they only move when insets eat into it).
+          expect(scrollIds().filter((id) => !allowedScroll(id))).toEqual([]);
+          for (const id of INSET_SCROLLS) {
+            const s = screen.queryByTestId(id, all);
+            if (!s) continue;
+            const least = Number(flat(s.props.contentContainerStyle).minHeight);
+            expect([id, least, least <= spec.regions.primary.height]).toEqual([id, least, true]);
+          }
+          const root = ROOT[kind];
+          const actions = screen.getByTestId(`${root}-actions`, all);
+          const row = containerOf(`${root}-primary`);
+          expect(childIds(row)).toEqual([`${root}-primary`, `${root}-actions`]);
+          if (spec.orientation === 'landscape') {
+            expect(flat(row.props.style).flexDirection).toBe('row');
+            expect(flat(actions.props.style).width).toBe(spec.regions.actions.width);
+          } else {
+            expect(flat(row.props.style).flexDirection).not.toBe('row');
+            expect(flat(actions.props.style).height).toBe(spec.regions.actions.height);
+          }
+          // The open sheet is swept too: its modules and its Close button.
+          if (kind === 'build') expect(within(screen.getByTestId('station-build')).getAllByRole('button').length).toBeGreaterThan(1);
+          expectAccessibleTouchables();
+        });
+      }
+
+      it(`${kind} in ${lang} at 360x640 with 200% text falls back: HUD and rail pinned, only the primary region scrolls`, async () => {
+        setLang(lang);
+        windowIs(BIG);
+        await showStation(kind);
+        expect(planned(kind, BIG).mode).toBe('fallback');
+        const scroll = screen.getByTestId(`${ROOT[kind]}-scroll`, all);
+        const [heading, primary, rail] = ORDER[kind];
+        expect(within(scroll).queryByTestId('hud', all)).toBeNull();
+        expect(screen.getByTestId(heading, all)).toBeTruthy();
+        expect(within(scroll).getByTestId(primary, all)).toBeTruthy();
+        expect(within(scroll).queryByTestId(rail, all)).toBeNull();
+        expect(screen.getByTestId(rail, all)).toBeTruthy();
+        expectAccessibleTouchables();
+      });
+    }
+  }
+
+  for (const kind of KINDS) {
+    for (const [label, win] of [windows[0]!, windows[2]!]) {
+      it(`${kind} keeps the reading order at ${label}: HUD, primary, rail`, async () => {
+        windowIs(win);
+        await showStation(kind);
+        const wanted = new Set(ORDER[kind]);
+        const order = hostElements(screen.root as unknown as El)
+          .map((e) => e.props.testID as string | undefined)
+          .filter((id): id is string => id !== undefined && wanted.has(id));
+        expect([...new Set(order)]).toEqual(ORDER[kind]);
+      });
+    }
+  }
+
+  /** Opens `sheet` from `opener`, checks what it covers is hidden from readers, closes it and returns the focus target. */
+  async function roundTrip(opener: string, sheet: string, close = `${sheet}-close`): Promise<string> {
+    await fireEvent.press(screen.getByTestId(opener));
+    expect(screen.getByTestId(sheet)).toBeTruthy();
+    const hud = screen.getByTestId('hud', all);
+    expect([sheet, ancestors(hud).some((p) => p.importantForAccessibility === 'no-hide-descendants')]).toEqual([sheet, true]);
+    const focus = jest.mocked(AccessibilityInfo.sendAccessibilityEvent);
+    focus.mockClear();
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId(close));
+    });
+    expect(screen.queryByTestId(sheet)).toBeNull();
+    const last = focus.mock.calls[focus.mock.calls.length - 1]!;
+    expect(last[1]).toBe('focus');
+    return (last[0] as unknown as { props: { testID: string } }).props.testID;
+  }
+
+  const SHEETS: Array<[Exclude<Kind, 'build'>, string, string]> = [
+    ['plan', 'station-details', 'station-detail-sheet'],
+    ['plan', 'hud-settings', 'settings-sheet'],
+    ['report', 'hud-settings', 'settings-sheet'],
+    ['end', 'station-details', 'station-score-sheet'],
+    ['end', 'hud-settings', 'settings-sheet'],
+    ['corrupt', 'hud-settings', 'settings-sheet'],
+  ];
+  for (const [kind, opener, sheet] of SHEETS) {
+    for (const [label, win] of [windows[0]!, windows[2]!]) {
+      it(`${kind} at ${label}: the ${sheet} opens from ${opener} and closes with the focus back on it`, async () => {
+        windowIs(win);
+        await showStation(kind);
+        expect(await roundTrip(opener, sheet)).toBe(opener);
+      });
+    }
+  }
+
+  for (const [label, win] of [windows[0]!, windows[2]!]) {
+    it(`build at ${label}: the build sheet gives the focus back to the cell that opened it, or to Build here`, async () => {
+      windowIs(win);
+      const session = await showStation('build');
+      const slot = session.getSnapshot().selected!;
+      const focus = jest.mocked(AccessibilityInfo.sendAccessibilityEvent);
+      focus.mockClear();
+      await act(async () => {
+        await fireEvent.press(screen.getByTestId('station-build-close'));
+      });
+      expect(screen.queryByTestId('station-build')).toBeNull();
+      expect((focus.mock.calls.at(-1)![0] as unknown as { props: { testID: string } }).props.testID).toBe(`station-slot-${slot}`);
+      expect(await roundTrip('station-build-open', 'station-build')).toBe('station-build-open');
+    });
+  }
+
+  it('rotating the plan keeps the selection and its orders', async () => {
+    windowIs({ width: 360, height: 640, fontScale: 1 });
+    const session = await showStation('plan');
+    const slot = builtSlot(session);
+    await fireEvent.press(screen.getByTestId(`station-slot-${slot}`));
+    const selected = screen.getByTestId('station-selected').props.children;
+    const orders = session.getSnapshot().actions.length;
+    const arrival = session.getSnapshot().arrival;
+    expect(flat(containerOf('station-plan-primary').props.style).flexDirection).not.toBe('row');
+    await resize({ width: 640, height: 360, fontScale: 1 });
+    expect(flat(containerOf('station-plan-primary').props.style).flexDirection).toBe('row');
+    expect(session.getSnapshot().selected).toBe(slot);
+    expect(screen.getByTestId(`station-slot-${slot}`).props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId('station-selected').props.children).toEqual(selected);
+    expect(session.getSnapshot().actions).toHaveLength(orders);
+    expect(session.getSnapshot().arrival).toBe(arrival);
+  });
+
+  it('rotating the report keeps its progress: the ticks shown stay and the rest keep coming', async () => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockImplementation(() => Promise.resolve(false));
+    windowIs({ width: 360, height: 640, fontScale: 1 });
+    const storage = stationStorage('fresh');
+    const session = makeStationSession(storage, { now: 10_000 });
+    await render(
+      <StationSessionProvider session={session}>
+        <StationScreen onExit={() => {}} />
+      </StationSessionProvider>,
+    );
+    await act(() => session.whenIdle());
+    await advance(END_SHIFT_ARM_MS);
+    await fireEvent.press(screen.getByTestId('station-end-shift'));
+    const ticks = () => screen.queryAllByTestId(/^station-tick-\d+$/).length;
+    await advance(3 * TICK_MS);
+    expect(ticks()).toBe(3);
+    await resize({ width: 640, height: 360, fontScale: 1 });
+    expect(flat(containerOf('station-shift-primary').props.style).flexDirection).toBe('row');
+    expect(ticks()).toBe(3);
+    expect(screen.queryByTestId('station-summary')).toBeNull();
+    await advance(3 * TICK_MS);
+    expect(ticks()).toBe(6);
+    expect(screen.getByTestId('station-summary')).toBeTruthy();
+    expect(session.getSnapshot().view).toBe('shift');
+  });
+
+  it('a plan on 360x640 with system bars of 24 and 48 dp scrolls its primary region down to slot 20', async () => {
+    const win = { width: 360, height: 640, fontScale: 1 };
+    windowIs(win);
+    const session = await showStation('plan', { top: 24, bottom: 48 });
+    const spec = planned('plan', win);
+    const scroll = screen.getByTestId('station-primary-scroll');
+    expect(flat(screen.getByTestId('station-plan').props.style)).toMatchObject({ paddingTop: 24, paddingBottom: 48 });
+    // The insets come out of the primary region, which is then shorter than the plan's least height: it scrolls.
+    const least = planPrimaryNeed(false, 1);
+    expect(flat(scroll.props.contentContainerStyle).minHeight).toBe(least);
+    const visible = spec.regions.primary.height - 24 - 48;
+    expect(least).toBeGreaterThan(visible);
+    expect(scroll.props.scrollEnabled).not.toBe(false);
+    // Slot 20 is in that scroll view, and pressing it there (after scrolling to the end) selects it.
+    const last = screen.getByTestId('station-slot-19');
+    expect(within(scroll).getByTestId('station-slot-19')).toBe(last);
+    fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y: least - visible }, contentSize: { width: 360, height: least }, layoutMeasurement: { width: 360, height: visible } } });
+    // A built-up station: the last slot is open (a locked one could not be selected).
+    expect(session.getSnapshot().station!.slots[19]!.state).not.toBe('locked');
+    await fireEvent.press(last);
+    expect(session.getSnapshot().selected).toBe(19);
+    expect(screen.getByTestId('station-slot-19').props.accessibilityState).toMatchObject({ selected: true });
+    // The HUD and the rail keep their planned sizes: only the primary region gives way.
+    expect(flat(screen.getByTestId('station-plan-actions').props.style).height).toBe(spec.regions.actions.height);
+  });
+
+  it('the corrupt save rail reveals the discard question when it opens below the fold (640x360 at 130%, Spanish)', async () => {
+    setLang('es');
+    windowIs({ width: 640, height: 360, fontScale: 1.3 });
+    await showStation('corrupt');
+    const { ScrollView } = jest.requireActual<typeof import('react-native')>('react-native');
+    const scrollTo = jest.fn();
+    jest.spyOn(ScrollView.prototype as unknown as { scrollTo: () => void }, 'scrollTo').mockImplementation(scrollTo);
+    // Every host view reports this place in its scroll body: the panel opens 150 dp down, 200 dp tall.
+    type Measure = (rel: unknown, ok: (x: number, y: number, w: number, h: number) => void) => void;
+    jest.spyOn(View.prototype as unknown as { measureLayout: Measure }, 'measureLayout').mockImplementation((_rel, ok) => ok(0, 150, 200, 200));
+    const rail = screen.getByTestId('station-corrupt-rail');
+    await fireEvent(rail, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 200, height: 120 } } });
+    await fireEvent.press(screen.getByTestId('station-discard'));
+    const panel = within(rail).getByTestId('station-discard-confirm');
+    expect(within(rail).getByTestId('station-discard-confirm-yes')).toBeTruthy();
+    expect(within(rail).getByTestId('station-discard-confirm-no')).toBeTruthy();
+    scrollTo.mockClear();
+    await fireEvent(panel, 'layout', { nativeEvent: { layout: { x: 0, y: 150, width: 200, height: 200 } } });
+    // Taller than the 120 dp viewport: aligned by its top (less the reveal margin), past the rail's padding.
+    expect(scrollTo).toHaveBeenCalledWith({ y: 150 + 4 - 16, animated: false });
   });
 });

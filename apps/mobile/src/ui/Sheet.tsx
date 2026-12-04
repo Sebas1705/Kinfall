@@ -8,6 +8,7 @@
 //      the Sheet, never its parent (the sheet itself would be hidden otherwise);
 //  (b) any polite live region that must keep announcing while the sheet is open (the battle log
 //      line) must sit OUTSIDE that hidden root, because `no-hide-descendants` silences it.
+// A tap outside closes it, except within `scrimArmMs` of opening (the build sheet, which opens under the finger).
 // Android back closes it, focus moves to the title on open and back to
 // `openerRef` on close, and there is no slide when reduce motion is on.
 import { t } from '@kinfall/core/platform/i18n';
@@ -35,10 +36,17 @@ export interface SheetProps {
   onClose: () => void;
   title: string;
   children: ReactNode;
+  /** Pinned under the scrolling body, over Close (the build sheet's live line). */
+  footer?: ReactNode;
   /** Only used to read the orientation from the layout contract; 'battle' when omitted. */
   screen?: ScreenId;
   /** The control that opened the sheet; it gets the focus back on close. */
   openerRef?: RefObject<unknown>;
+  /**
+   * A tap outside within this many ms of opening is ignored (a sheet that opens under the finger: the second tap of a
+   * double tap lands on the scrim). Close and Android back always work at once. 0 (the default): no wait.
+   */
+  scrimArmMs?: number;
   testID?: string;
 }
 
@@ -57,7 +65,7 @@ function focusOn(target: unknown): void {
   if (target) AccessibilityInfo.sendAccessibilityEvent(target as never, 'focus');
 }
 
-export function Sheet({ visible, onClose, title, children, screen = 'battle', openerRef, testID = 'sheet' }: SheetProps) {
+export function Sheet({ visible, onClose, title, children, footer, screen = 'battle', openerRef, scrimArmMs = 0, testID = 'sheet' }: SheetProps) {
   useLang();
   const theme = useTheme();
   const { orientation } = useLayoutSpec(screen);
@@ -70,6 +78,14 @@ export function Sheet({ visible, onClose, title, children, screen = 'battle', op
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const [mounted, setMounted] = useState(visible);
+  /** When this opening happened (performance.now), for scrimArmMs; null while closed. */
+  const openedAt = useRef<number | null>(null);
+  if (!visible) openedAt.current = null;
+  else if (openedAt.current === null) openedAt.current = performance.now();
+  const onScrim = () => {
+    if (scrimArmMs > 0 && openedAt.current !== null && performance.now() - openedAt.current < scrimArmMs) return;
+    onClose();
+  };
 
   // Hardware back only while open.
   useEffect(() => {
@@ -125,10 +141,10 @@ export function Sheet({ visible, onClose, title, children, screen = 'battle', op
       testID={`${testID}-root`}
       {...(Platform.OS === 'ios' ? { accessibilityViewIsModal: true } : {})}
     >
-      {/* Tap outside closes; the Close button is the accessible way, so the scrim is hidden from readers. */}
+      {/* Tap outside closes (after scrimArmMs); the Close button is the accessible way, so the scrim is hidden from readers. */}
       <Pressable
         style={[StyleSheet.absoluteFill, styles.scrim]}
-        onPress={onClose}
+        onPress={onScrim}
         accessible={false}
         importantForAccessibility="no"
         testID={`${testID}-scrim`}
@@ -145,6 +161,7 @@ export function Sheet({ visible, onClose, title, children, screen = 'battle', op
         <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} testID={`${testID}-body`}>
           {children}
         </ScrollView>
+        {footer}
         <Button label={t('sheet.close')} onPress={onClose} testID={`${testID}-close`} style={styles.close} />
       </Animated.View>
     </View>

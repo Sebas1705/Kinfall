@@ -21,15 +21,16 @@ import type { GameId } from '@kinfall/core/games/registry';
 import { t } from '@kinfall/core/platform/i18n';
 import { readLastGame, writeLastGame } from '../platform/lastGame';
 import { renderHub } from './screens/hub';
+import type { StationHandle } from './station/stationPage';
 
-/** `hub` opens the game hub; `kinfall` goes straight to Kinfall's title (old deep links). */
-export function startRunPage(entry: 'hub' | 'kinfall' = 'hub'): void {
+/** `hub` opens the game hub; `kinfall` goes straight to Kinfall's title (old deep links); `station` opens the station. */
+export function startRunPage(entry: 'hub' | 'kinfall' | 'station' = 'hub'): void {
   const root = byId<HTMLElement>('screens');
   const gamesButton = byId<HTMLButtonElement>('hud-games');
   // The layout driver reads the visible screen from the router, so the router pings it on every change.
   let layout: LayoutHandle | null = null;
   const router = createRouter(root, () => {
-    // "Games" leads back to the hub; it is offered on Kinfall's title only, never mid-run.
+    // "Games" leads back to the hub; it is offered on Kinfall's title only (the station page offers it on its own screens).
     gamesButton.hidden = router.current() !== 'title';
     layout?.refresh();
   });
@@ -98,7 +99,7 @@ export function startRunPage(entry: 'hub' | 'kinfall' = 'hub'): void {
   // Hub: the focused game survives re-renders (language change) and starts at the last game played.
   const storage = defaultStorage();
   let hubFocus: GameId = initialFocus(readLastGame(storage));
-  const renderHubScreen = () =>
+  const renderHubCard = () =>
     renderHub(byId('screen-hub'), {
       focused: hubFocus,
       onFocus: (id) => {
@@ -107,10 +108,19 @@ export function startRunPage(entry: 'hub' | 'kinfall' = 'hub'): void {
       onPlay: (id) => {
         hubFocus = id;
         writeLastGame(storage, id);
+        if (id === 'simulator') {
+          openStation();
+          return;
+        }
+        leaveStation();
         controller.showTitle();
       },
       onSoon: (name) => announce(t('hub.soonAnnounce', { game: name })),
     });
+  const renderHubScreen = () => {
+    renderHubCard();
+    if (busy) showBusy(true);
+  };
   // A live region announces a change of text only: repeating the same message clears it first and
   // sets it again a moment later, so a screen reader reads it every time.
   let announceTimer: number | undefined;
@@ -128,7 +138,55 @@ export function startRunPage(entry: 'hub' | 'kinfall' = 'hub'): void {
       if (live.textContent === '') live.textContent = message;
     }, 60);
   };
+  // The station is a lazy chunk, imported on first use and then kept (one in-flight load, forgotten on failure so
+  // Play retries). Each Play takes a token and leaving the hub takes it away: a load that finishes for an old
+  // token does not start the station unasked.
+  let page: StationHandle | null = null;
+  let load: Promise<StationHandle> | null = null;
+  let token = 0;
+  // The save-warning box doubles as the visible status (and is a role="status" region).
+  // Only a notice this code set is cleared by it: a Kinfall save warning in the same box is left alone.
+  let owned = false;
+  const notice = (message: string | null) => {
+    const box = document.querySelector<HTMLElement>('#save-warning .save-warning');
+    if (!box || (message === null && !owned)) return;
+    owned = message !== null;
+    box.hidden = message === null;
+    if (message !== null) box.querySelector('p')!.textContent = message;
+  };
+  // Busy follows the load, and is applied to whichever Play button is on screen (the hub re-renders).
+  let busy = false;
+  const showBusy = (on: boolean) => {
+    busy = on;
+    const play = document.getElementById('hub-play');
+    if (on) play?.setAttribute('aria-busy', 'true');
+    else play?.removeAttribute('aria-busy');
+  };
+  const leaveStation = () => {
+    token++;
+    showBusy(false);
+    page?.leave();
+    notice(null);
+  };
+  const openStation = () => {
+    const mine = ++token;
+    showBusy(true);
+    notice(null);
+    announce(t('hub.loading'));
+    load ??= import('./station/stationPage').then((m) => m.startStationPage({ router, announce, storage }));
+    load
+      .then((h) => {
+        page = h;
+        if (mine === token) h.show();
+      })
+      .catch(() => {
+        if (!page) load = null;
+        if (mine === token) notice(t('hub.loadFailed'));
+      })
+      .then(() => mine === token && showBusy(false));
+  };
   const showHub = (focus: boolean) => {
+    leaveStation();
     ui.showSeed(null);
     renderHubScreen();
     router.show('hub', undefined, { focus });
@@ -137,7 +195,8 @@ export function startRunPage(entry: 'hub' | 'kinfall' = 'hub'): void {
     if (router.current() === 'hub') {
       renderHubScreen();
       router.refreshTitle();
-    } else controller.refreshText();
+    } else if (page?.active) page.refreshText();
+    else controller.refreshText();
   };
   gamesButton.addEventListener('click', () => showHub(true));
 
@@ -165,6 +224,10 @@ export function startRunPage(entry: 'hub' | 'kinfall' = 'hub'): void {
   wireScreenSheet({ button: byId<HTMLButtonElement>('hud-run'), screens: root, app: byId('app'), log: byId('run-log-panel') });
   wireFullscreenButton(byId<HTMLButtonElement>('hud-fullscreen'));
   applyI18nAttributes();
-  if (entry === 'hub') showHub(false);
-  else controller.showTitle({ focus: false });
+  if (entry === 'kinfall') controller.showTitle({ focus: false });
+  else {
+    if (entry === 'station') hubFocus = 'simulator';
+    showHub(false);
+    if (entry === 'station') openStation();
+  }
 }

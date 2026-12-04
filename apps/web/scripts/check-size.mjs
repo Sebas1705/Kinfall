@@ -3,6 +3,8 @@
 //    modulepreload links) must stay at or under BUDGET bytes.
 // 2. Scene art: the lazy chunk of the run screens' art (screenArt-*.js) plus every chunk it
 //    imports that is not already part of the initial load must stay at or under ART_BUDGET.
+// 3. Station: the lazy station chunk (stationPage-*.js and what it imports beyond the initial load) must
+//    stay at or under STATION_BUDGET.
 // The battle chunk (PixiJS + the battle scene) is reported for information.
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -12,7 +14,30 @@ import { fileURLToPath } from 'node:url';
 // Raised from 30_546 for the console layout (layout driver, sheets, HUD, rail screens and their CSS: +5.7 KB gzipped, measured 36_249).
 // Raised from 37_000 for the game hub (registry, hub strings es+en, hub screen, last-game storage, routing and the hub CSS:
 // measured 37_508 with the screen and routing, 37_771 with the hub console layout and the live-region fix).
-const BUDGET = 38_000;
+// Raised from 38_000 for the lazy station entry (the Play route and its Loading / failure strings, the
+// `?game=simulator` entry, the station and shift layout ids; everything else of the station is in its own chunk):
+// measured 38_198, i.e. 331 B over the 37_867 that the registry flip left, and 430 B over the 0.4.0 measurement.
+// Raised again to 38_350 for the visible load-failure notice, the busy Play button and the single in-flight load
+// (measured 38_311).
+// Raised to 38_400 for the review fixes (busy state that survives a hub re-render, show() failure handling,
+// notice ownership): measured 38_363.
+// Lowered to 38_300 after the final review: registerStrings moved out of i18n.ts into the station chunk (-109 from
+// 38_388), so the saving does not become the next feature's headroom. Measured 38_298, with the busy style of the hub's
+// Play button (+19). Two bytes of headroom: a change of lazy chunk hashes or of zlib can move the figure by that much.
+// Raised to 38_440 for the shared guard of confirmInline against a double activation (arming delay, longer on the
+// trigger's former spot, multiple clicks): measured 38_436 (+138).
+const BUDGET = 38_440;
+// The plan allows the station to grow the initial load by 150 B over the 0.4.0 measurement. Reported on every
+// run; the line says so when the allowance is exceeded.
+const BASE_0_4_0 = 37_768;
+const MAX_GROWTH = 150;
+// Measured at 22_349 B gzipped (engine, content, strings es+en, screens and their CSS, the compact console
+// variant included), rounded up with a short headroom. From 21_366: registerStrings moving in from the initial load
+// (+130, to 21_496) and the final review's features (+853: the named event and its default, accepted-order
+// announcements, the unstaffed note, legend and hint, abandon with confirm, rail focus, the portrait rail CSS; es+en).
+// Then 22_570 (+221): the abandon question guarded against a double activation (arming delay, stacked buttons ordered
+// away from the spot that was activated). Now 22_540 (-30): the arming delay lives in the shared confirmInline.
+const STATION_BUDGET = 22_650;
 const ART_BUDGET = 60_000;
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const indexPath = join(dist, 'index.html');
@@ -55,6 +80,8 @@ for (const ref of [...refs].sort()) {
   console.log(`${String(size).padStart(10)}  ${ref}`);
 }
 console.log(`${String(total).padStart(10)}  initial load, gzipped (budget ${BUDGET})`);
+const growth = total - BASE_0_4_0;
+console.log(`${String(growth).padStart(10)}  initial load growth over 0.4.0 (${BASE_0_4_0}), allowance ${MAX_GROWTH}${growth > MAX_GROWTH ? ' EXCEEDED' : ''}`);
 if (total > BUDGET) {
   console.error(`initial load over budget by ${total - BUDGET} bytes`);
   failed = true;
@@ -98,6 +125,7 @@ const report = (label, entry, budget) => {
 };
 
 report('scene art (run screens)', chunk('screenArt'), ART_BUDGET);
+report('station (engine, content, strings, page)', chunk('stationPage'), STATION_BUDGET);
 report('battle scene (PixiJS + art)', chunk('battleView'), 0);
 
 if (failed) process.exit(1);
