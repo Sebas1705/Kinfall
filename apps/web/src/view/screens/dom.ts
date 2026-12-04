@@ -35,7 +35,7 @@ const SPOT_MS = 1000;
  */
 export function confirmInline(
   trigger: HTMLButtonElement,
-  opts: { question: string; yes: string; no: string; yesAction: string; noAction: string; onYes: () => void },
+  opts: { question: string; yes: string; no: string; yesAction: string; noAction: string; onYes: (e: Event) => void },
 ): void {
   const yes = el('button', { type: 'button', class: 'danger', 'data-action': opts.yesAction }, opts.yes);
   const no = el('button', { type: 'button', class: 'secondary', 'data-action': opts.noAction }, opts.no);
@@ -56,7 +56,7 @@ export function confirmInline(
       const onSpot = e.clientX >= spot.left && e.clientX <= spot.right && e.clientY >= spot.top && e.clientY <= spot.bottom;
       if (e.detail > 1 || age < ARM_MS || (onSpot && age < SPOT_MS)) return;
     }
-    opts.onYes();
+    opts.onYes(e);
   });
   no.addEventListener('click', cancel);
   box.addEventListener('keydown', (e) => {
