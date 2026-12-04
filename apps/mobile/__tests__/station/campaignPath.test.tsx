@@ -1,14 +1,18 @@
 // Whole campaigns through the station route, from an empty save slot and with seeded campaigns: only testIDs are
 // pressed, as a player (or a Maestro flow) would. The first one does nothing but end shifts until the campaign is
-// over and starts a new run; the second assigns crew, builds a module, survives the shift and resumes it.
+// over and starts a new run; the second assigns crew, builds a module, survives the shift and resumes it. The last
+// block plays the Maestro station flow's taps on the whole app, from the hub.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { setLang, t } from '@kinfall/core/platform/i18n';
 import { deserializeStation } from '@kinfall/core/station/codec';
 import { STATION_CONTENT } from '@kinfall/core/station/content';
 import { ORDERS_PER_SHIFT, type StationState } from '@kinfall/core/station/state';
+import * as Localization from 'expo-localization';
 import { AccessibilityInfo, Dimensions } from 'react-native';
 
+import { AppShell } from '../../App';
 import { LangContext } from '../../src/platform/LangContext';
 import { resetMotionSettingForTests } from '../../src/platform/motionSetting';
 import { BUILD_ARM_MS } from '../../src/screens/station/BuildSheet';
@@ -18,7 +22,8 @@ import { END_ARM_MS } from '../../src/screens/station/StationEndView';
 import { StationScreen } from '../../src/screens/station/StationScreen';
 import { createStationSession, ORDER_GUARD_MS, type StationSession } from '../../src/station/session';
 import { StationSessionProvider } from '../../src/station/useStationSession';
-import type { MemoryStorage } from '../../test-support/runFixtures';
+import { flush, mockAnimations } from '../../test-support/battleFixtures';
+import { makeSession, memoryStorage, type MemoryStorage } from '../../test-support/runFixtures';
 import { makeStationSession, STATION_KEY, stationStorage } from '../../test-support/stationFixtures';
 
 const SHIFTS = STATION_CONTENT.scenarios.campaign.shifts;
@@ -149,4 +154,84 @@ describe('whole station campaigns', () => {
     await open(newSession());
     headingIsShift(2);
   }, 30_000);
+});
+
+// The Jest twin of the Maestro flow .maestro/smoke-station.yaml: the same taps, by the same testIDs, on the whole app.
+// The device flow starts a campaign with a random seed, so the taps must hold for any seed: a few are played here.
+describe('station smoke path (twin of the Maestro flow)', () => {
+  beforeEach(async () => {
+    jest.useFakeTimers();
+    mockAnimations();
+    jest.spyOn(Localization, 'getLocales').mockReturnValue([{ languageCode: 'en' }] as never);
+    await AsyncStorage.clear();
+  });
+
+  const wait = (ms: number) =>
+    act(async () => {
+      jest.advanceTimersByTime(ms);
+    });
+  /** A Maestro tap with retryTapIfNoChange: when the first press changed nothing (a guard), wait it out and press again. */
+  async function tapRetrying(testID: string, armMs: number) {
+    const before = screen.toJSON();
+    await press(testID);
+    await flush();
+    if (JSON.stringify(screen.toJSON()) !== JSON.stringify(before)) return 'first';
+    await wait(armMs);
+    await press(testID);
+    await flush();
+    return 'retried';
+  }
+
+  it.each(['SMOKEST1', 'K7Q2ZP', 'AAAAAA'])('hub, one order, End shift, Continue twice, the hub, shift 2 again (seed %s)', async (seed) => {
+    const storage = stationStorage();
+    const station = createStationSession({ content: STATION_CONTENT, storage, newSeed: () => seed });
+    await render(<AppShell session={makeSession(memoryStorage())} station={station} />);
+    await flush();
+
+    // Hub: the Station card, then Play.
+    expect(await screen.findByTestId('hub-screen')).toBeTruthy();
+    await press('game-simulator');
+    await press('hub-play');
+    await flush();
+    expect(await screen.findByTestId('station-screen')).toBeTruthy();
+    await act(() => station.whenIdle());
+    expect(shown('station-plan')).toBe(true);
+    headingIsShift(1);
+
+    // The greenhouse (slot 3) and the first enabled order of the rail (Maestro: id "station-order-\d+", enabled, index 0).
+    await press('station-slot-3');
+    expect(shown('station-selected')).toBe(true);
+    const order = screen.getAllByTestId(/^station-order-\d+$/).find((el) => el.props.accessibilityState?.disabled !== true);
+    expect(order).toBeDefined();
+    await fireEvent.press(order!);
+    await act(() => station.whenIdle());
+    expect(saved(storage).orders).toBe(ORDERS_PER_SHIFT - 1);
+
+    // End shift, pressed at once: the arrival guard drops it, the retry lands.
+    expect(await tapRetrying('station-end-shift', END_SHIFT_ARM_MS)).toBe('retried');
+    expect(shown('station-shift')).toBe(true);
+    // Continue twice, each right after the report or the rest arrived: the arm drops the first press of each.
+    expect(await tapRetrying('station-continue', CONTINUE_ARM_MS)).toBe('retried');
+    expect(shown('station-summary')).toBe(true);
+    expect(await tapRetrying('station-continue', CONTINUE_ARM_MS)).toBe('retried');
+    expect(shown('station-shift')).toBe(false);
+    expect(shown('station-plan')).toBe(true);
+    headingIsShift(2);
+
+    // Games, in the Settings sheet: back on the hub, the Station card still chosen.
+    await press('hud-settings');
+    await press('station-games');
+    await flush();
+    expect(await screen.findByTestId('hub-screen')).toBeTruthy();
+    expect(shown('station-screen')).toBe(false);
+    expect(screen.getByTestId('game-simulator').props.accessibilityState).toMatchObject({ checked: true });
+
+    // Play again: the save brings back shift 2.
+    await press('hub-play');
+    await flush();
+    await act(() => station.whenIdle());
+    expect(shown('station-plan')).toBe(true);
+    headingIsShift(2);
+    expect(saved(storage)).toMatchObject({ seed, phase: 'plan', shift: 2, result: null });
+  });
 });

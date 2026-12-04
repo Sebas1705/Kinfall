@@ -1,12 +1,12 @@
 # Station (the second game)
 
-A turn-based space station manager, the second card of the game hub. **"Station" / "Estación" is a provisional display name**; the registry id is `simulator`. The rules live in `packages/core/src/station/` (phase S1) and the web screens in `apps/web/src/view/station/` (phase S2). Android has no station screens yet (phase S3): its hub shows the card as "coming soon" under the earlier name Simulator / Simulador, through a temporary override (`apps/mobile/src/platform/games.ts`) that S3 removes.
+A turn-based space station manager, the second card of the game hub. **"Station" / "Estación" is a provisional display name**; the registry id is `simulator`. The rules live in `packages/core/src/station/` (phase S1), the web screens in `apps/web/src/view/station/` (phase S2) and the Android screens in `apps/mobile/src/screens/station/` (phase S3). Both hubs offer the card as playable, from the shared registry (`packages/core/src/games/registry.ts`).
 
-Design: [station simulator spec](superpowers/specs/2026-11-29-station-simulator-design.md). Plans: [S1 core](superpowers/plans/2026-11-30-station-core-simulation.md), [S2 web screens](superpowers/plans/2026-12-01-station-web-screens.md). What was and was not tested: [QA note](superpowers/notes/2026-12-03-station-web-qa.md). Where this page and the spec differ, this page describes the code.
+Design: [station simulator spec](superpowers/specs/2026-11-29-station-simulator-design.md). Plans: [S1 core](superpowers/plans/2026-11-30-station-core-simulation.md), [S2 web screens](superpowers/plans/2026-12-01-station-web-screens.md), [S3 Android screens](superpowers/plans/2026-12-04-station-android-screens.md). What was and was not tested: [web QA note](superpowers/notes/2026-12-03-station-web-qa.md), [Android QA note](superpowers/notes/2026-12-04-station-android-qa.md). Where this page and the spec differ, this page describes the code.
 
 ## How it is played
 
-Open the web game and press **Play** on the Station card, or open `/?game=simulator`. A valid save resumes at once and with no save a new campaign starts; a damaged save is reported instead and nothing starts until you discard it (see [Save slot](#save-slot)).
+Open the web game and press **Play** on the Station card, or open `/?game=simulator`; on Android, choose the Station card on the hub and press **Play**. A valid save resumes at once and with no save a new campaign starts; a damaged save is reported instead and nothing starts until you discard it (see [Save slot](#save-slot)).
 
 A campaign is 30 shifts. The station starts with a reactor, a solar array, life support, a greenhouse and a habitat, three crew (engineer, botanist, medic), nobody assigned, and 20 power, 30 air, 30 supplies and 60 credits.
 
@@ -64,7 +64,35 @@ To hold that, small console regions (rem container queries in `station.css`) use
 - A grid cell shows the module name plus a mark: `x` offline (also a dashed border and a struck name), `!` damaged, a hollow circle for short of crew (the **Details** sheet has the legend). Level, health and crew are in the **Details** sheet and in the cell's accessible name; a module idle for lack of crew says so there instead of its crew count.
 - The report sets its ticks in two columns, in smaller type.
 
-Roomier windows keep the full cell face. An Android client shares these budgets and needs its own compaction.
+Roomier windows keep the full cell face. The Android screens share these budgets and have their own compaction (below).
+
+## Screens (Android)
+
+`apps/mobile/src/screens/station/`, one native-stack route (`Station`, from the hub's **Play**) that draws every view of the station session (`apps/mobile/src/station/`): loading, the plan, the shift report, the end and the damaged save. The views are the web's, from the same core view-models and controller (`packages/core/src/models/station.ts`, `stationController.ts`), in the console layout of the other Android screens: no page scroll, sizes from `planMetrics.ts` and `shiftMetrics.ts`, which the fit tests prove for every console row of the layout contract (360x640 and 640x360 at 100% and 130% text included). Beyond the console the screens are the scrolling fallback: the primary region scrolls and the rail stays pinned. Each primary region also sits in a scroll view that keeps its least height, so system bars that eat into the window (the contract ignores them) make it scroll instead of cutting the grid.
+
+| View | Primary region | Rail and sheets |
+|---|---|---|
+| Plan (`PlanView`) | The four resource bars, the forecast (the info band in portrait) and the 5x4 grid, with the compact cell face (name plus mark) | Orders left, **End shift**, the hint, the selected slot and its orders, the event response, station orders. **Details** sheet: selected slot, mark legend, crew, forecast. **Settings** sheet: the app settings, **Games** and **Abandon campaign** |
+| Build sheet (`BuildSheet`) | A sheet over the plan, opened from an empty cell or **Build here** | Every module the slot could take, each disabled one with its reason |
+| Report (`ShiftView`) | Six ticks in two columns, then the summary | **Continue**. **Settings** holds **Games** |
+| End (`StationEndView`) | The result, the score and the cause | **New run**, **Games**. **Details**: the score terms |
+| Damaged save (`CorruptView`) | The notice | **Discard it** with an inline confirmation. **Settings** holds **Games** |
+
+Differences from the web:
+
+- **Games** and **Abandon campaign** live in the **Settings** sheet (the HUD has no room for them), not in the HUD and at the end of the rail. The end screen keeps **Games** in its rail.
+- **Android back** never asks to abandon. On the plan it closes an open sheet, then drops the abandon question, then the selection, then leaves for the hub (the save stays). On the report it is **Continue** (with the same wait). On the end and the damaged save it leaves (after dropping an open question). The iOS swipe back leaves too.
+- Taps carried over from the screen before are ignored: **End shift** for 400 ms after a plan arrives, **Continue** for 400 ms after the report arrives and again after a press showed the rest, the build sheet's modules for 400 ms after it opens, **New run**, **Games** and back on the end screen for 500 ms, and the yes of every inline confirmation for 1 s (the shared `ConfirmPanel`).
+- The save is AsyncStorage key `kinfall.station.v1`, beside Kinfall's run, written in order (`apps/mobile/src/station/slot.ts`). A kill during the report reopens on the next plan, as a web reload does.
+
+TalkBack:
+
+- A new view takes the focus on its heading. An accepted order is spoken with the orders left (a polite live region in the rail; while the build sheet is open the sheet speaks it on its own line, and the "done" line of a build is held until the sheet is gone so it is not lost). An order or module that cannot be given stays pressable but is marked disabled for TalkBack, with its reason as the hint and as text under it; a press announces the reason.
+- The report's summary is spoken once, after the ticks (at once with reduced motion, the system's or the app's own), in the language it completed in; a language change redraws the report without replaying or repeating it.
+- The sheets hide the screen behind them from TalkBack while open, and closing one returns the focus to what opened it (a cell, **Build here**, **Details**, **Settings**).
+- The report's ticks are not marked busy while they play: React Native on Android adds "busy" to an element's description and never takes it off, so TalkBack would keep saying it after the report completed.
+
+The cell's mark sits in a 5 dp band above the name, in the cell's top right corner (`MARK_TOP`, `MARK_BAND` in `planMetrics.ts`; tests in `PlanView.test.tsx` and `planMetrics.test.ts` keep the name below the mark and the mark clear of the selected cell's plate border). In the tightest console cells (48 dp, for example 360x640 at text 130%) the mark still touches the cell's top frame; a taller band does not fit the budgets. What was seen on the emulator and what was not checked is in the [Android QA note](superpowers/notes/2026-12-04-station-android-qa.md).
 
 ## Save slot
 
@@ -78,9 +106,11 @@ Roomier windows keep the full cell face. An Android client shares these budgets 
 | Path | Contents |
 |---|---|
 | `packages/core/src/station/` | State, content, orders, shift resolution, events, score, codec, bots, worst-case fit fixtures (`fixtures.ts`) |
-| `packages/core/src/models/station.ts`, `stationController.ts`, `softBreaks.ts` | Screen view-models, the controller and the soft hyphenation of cell names, platform-neutral, for web and a future Android client |
+| `packages/core/src/models/station.ts`, `stationController.ts`, `softBreaks.ts` | Screen view-models, the controller and the soft hyphenation of cell names, platform-neutral, shared by the web and Android |
 | `packages/core/src/platform/stationStorage.ts`, `strings.station.ts`, `registerStrings.ts` | Save slot; Spanish and English strings, registered at run time |
 | `apps/web/src/view/station/` | `stationPage.ts` (entry), the station and shift screens, the build sheet, `station.css` |
+| `apps/mobile/src/station/` | The Android station session (`session.ts`), its ordered AsyncStorage slot (`slot.ts`) and the React provider |
+| `apps/mobile/src/screens/station/` | The Android route (`StationScreen.tsx`), its views, the build sheet and the metrics the fit tests prove |
 
 `runPage.ts` imports `stationPage` the first time the station is opened, so the engine, content, strings, screens and CSS ship in one lazy chunk. A failed load shows a notice and **Play** retries. Only the hub card, the loader, its two strings, the `?game=simulator` entry and the two layout ids are in the initial load.
 
@@ -93,12 +123,8 @@ Roomier windows keep the full cell face. An Android client shares these budgets 
 
 The S2 plan allowed the initial load to grow by 150 bytes over 0.4.0 (37,768). It grew by 530 with the Station entry, so the allowance is exceeded: the two Station taglines, the race-safe loader with its two strings and the new entry points pass it on their own. The final review accepted that and lowered the budget to 38,300. The shared guard of the inline confirmation against a double activation, used by every game, then added 138 bytes (668 over 0.4.0) and raised the budget to 38,440; `check-size.mjs` prints the growth and enforces only the budgets. `registerStrings` lives in its own module (`platform/registerStrings.ts`) so that it ships with the station chunk.
 
-## Hand-off to Android (S3)
-
-- **Delete `apps/mobile/src/platform/games.ts` and its test (`apps/mobile/__tests__/platform/games.test.ts`)**, and import `GAMES`, `findGame` and `initialFocus` from `@kinfall/core/games/registry` again.
-- Reuse the core view-models and controller; Android needs its own compaction to meet the layout budgets above.
-
 ## Tests
 
 - Core: Vitest under `packages/core/tests` (rules, golden runs, view-models, controller, storage, strings, layout).
 - Web: Vitest in `apps/web/tests/view`; Playwright in `apps/web/tests/e2e`: `station.spec.ts` (flows), `station-fit.spec.ts` (worst-case saves from `packages/core/src/station/fixtures.ts`, seeded by `station-fixtures.ts`, against the budgets), `station-layout.spec.ts`, `station-a11y.spec.ts` (axe, focus, announcements) and `hub.spec.ts`.
+- Android: Jest in `apps/mobile/__tests__/station/` (session, slot, every view, the fit proofs in `planMetrics.test.ts` and `shiftMetrics.test.ts`, whole campaigns in `campaignPath.test.tsx`) plus the station rows of the screen sweep (`apps/mobile/__tests__/screens/Layout.test.tsx`) and the hub and back cases of `apps/mobile/__tests__/navigation.test.tsx`. The Maestro flow `apps/mobile/.maestro/smoke-station.yaml` (hub, one order, a shift, the hub, back to shift 2) has a Jest twin in `campaignPath.test.tsx`; Maestro itself has not been run (see the [Android QA note](superpowers/notes/2026-12-04-station-android-qa.md)).

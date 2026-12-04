@@ -25,7 +25,25 @@ The web station (branch `feat/station-web`, [how it works](station.md)) was test
 9. **Reduced motion** (system setting): the report appears at once.
 10. **Other browsers:** repeat a shift in Firefox and Safari.
 
-Android has no station screens yet (phase S3), so its hub still shows the card as "coming soon" under its earlier name, Simulator / Simulador (a temporary override in `apps/mobile/src/platform/games.ts`). **S3 must delete that file and its test** and read the shared registry again; check then that the Android hub offers the station and that nothing else still imports the override. That is covered by Jest only: nothing of it was run on an emulator or a device.
+The Android station has its own checks below.
+
+## Real-phone checks for the Android station
+
+The Android station screens (branch `feat/station-android`, [how they work](station.md#screens-android)) were tested with Jest and by hand on one emulator (API 36, 1080x2400, also forced to 360x640 dp); no physical phone was used and Maestro is not installed ([QA note](superpowers/notes/2026-12-04-station-android-qa.md)). Build a debug or release APK from the branch and do these on a real Android phone:
+
+1. **Maestro:** run `maestro test apps/mobile/.maestro/smoke-station.yaml` as in [Mobile tests](../apps/mobile/README.md#mobile-tests). Its steps were replayed by hand with `adb`, not by Maestro.
+2. **TalkBack**, which was only switched on (the focus landed on the plan's heading) and never walked:
+   - after a build from the build sheet, the "done" line is spoken once the sheet has closed;
+   - a disabled order or module is read with its reason, and a double tap on it announces the reason;
+   - a double tap on a grid cell opens its sheet and is not swallowed by the sheet's scrim;
+   - with the app's own **Reduce motion** on, the shift summary is read once, at once;
+   - rotating between the console and the scrolling fallback does not repeat or cut the rail's live region;
+   - the report's ticks are no longer read as "busy" after the summary (fixed on the emulator from a UI dump, not heard).
+3. **Small and narrow screens:** 320x640 dp at text 130% (margins around the grid were not looked at), and the hub at text 200% in Spanish in a short window (check that **Play** stays reachable).
+4. **Marks in tight cells:** at 360x640 dp with text 130% the `!` and hollow-circle marks touch the cell's top frame. Judge whether they stay readable; a taller band does not fit the layout budgets.
+5. **Configuration changes:** on the emulator a change of font scale, display size or dark mode while the app was open recreated the activity and put the app back on the hub (the station save was kept; **Play** resumed it). Check whether that also happens on the phone, and whether it is acceptable (it is app-wide, not station-specific).
+6. **Language and orientation:** play a few shifts in Spanish and English, in both orientations, at text 100% and 130%, light and dark.
+7. **Save:** kill the app during a report and reopen (it lands on the next plan); **Games** and back; Kinfall's own save stays untouched.
 
 ## Real-phone checks for 0.4.0 (game hub)
 
@@ -75,7 +93,7 @@ Tagging and distributing `v0.3.0` (versionName already `0.3.0` in `apps/mobile/a
 | Determinism on a real phone's Hermes | The self test passed on the Android emulator only (Expo Go and the release build) | Step 4 above, or [Verify on a real phone](../apps/mobile/README.md#verify-on-a-real-phone) with Expo Go |
 | Install from App Distribution on a phone | No tester has been added, so no invitation was sent and the install flow (App Tester, unknown sources prompt) was not seen | Steps 1 and 3 above |
 | TalkBack and VoiceOver on real devices | TalkBack 16 on the emulator focused the heading, but injected swipes never moved focus; no iOS device or Mac for VoiceOver | Walk each screen with TalkBack on an Android phone and VoiceOver on an iPhone. The checklist in [apps/mobile/ACCESSIBILITY.md](../apps/mobile/ACCESSIBILITY.md) marks what remains |
-| Maestro flows | Maestro is not installed on the development machine; the two flows in `apps/mobile/.maestro` (now `appId: es.sebas1705.kinfall`) were only checked against the docs and parsed as YAML | Install [Maestro](https://docs.maestro.dev) and run them as in [Mobile tests](../apps/mobile/README.md#mobile-tests). Watch `scrollUntilVisible` on small screens, `enabled: true` against RN 0.88 accessibility state, and debug-build start time |
+| Maestro flows | Maestro is not installed on the development machine; the three flows in `apps/mobile/.maestro` (`appId: es.sebas1705.kinfall`) were only checked against the docs and parsed as YAML. The steps of `smoke-station.yaml` were replayed by hand with `adb` on an emulator | Install [Maestro](https://docs.maestro.dev) and run them as in [Mobile tests](../apps/mobile/README.md#mobile-tests). Watch `scrollUntilVisible` on small screens, `enabled: true` against RN 0.88 accessibility state, and debug-build start time |
 | First CI run | The repository has no GitHub remote, so `.github/workflows/ci.yml` has never run (Firefox and WebKit determinism included), nor has `distribute-android.yml` | Create the remote, push, and read the first run. Actions are pinned by major tag (`actions/checkout@v4`, `setup-node@v4`, `setup-java@v4`, `upload-artifact@v4`, `gradle/actions/setup-gradle@v4`, `dopplerhq/cli-action@v3`); consider pinning them by commit SHA |
 | Android debug build in CI | The release build runs locally; the `android-debug` job (Linux, `x86_64` only) has not run | First CI run |
 | iOS | No Mac; `ios.bundleIdentifier` is set but no iOS build was made | Separate plan |
