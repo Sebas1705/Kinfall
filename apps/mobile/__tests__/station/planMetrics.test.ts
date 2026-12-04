@@ -8,7 +8,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { effectiveTextScale, layoutSpec } from '@kinfall/core/layout/spec';
 import { softBreaks } from '@kinfall/core/models/softBreaks';
-import { buildStationModel, type StationModel } from '@kinfall/core/models/station';
+import { buildStationEndModel, buildStationModel, type StationModel } from '@kinfall/core/models/station';
 import { setLang, t } from '@kinfall/core/platform/i18n';
 import type { StationStringKey } from '@kinfall/core/platform/strings.station';
 import { STATION_CONTENT } from '@kinfall/core/station/content';
@@ -17,7 +17,11 @@ import type { ModuleId, ResourceId } from '@kinfall/core/station/types';
 
 // Importing the session registers the station strings.
 import '../../src/station/session';
+import { lineHeight } from '../../src/screens/battleMetrics';
+import { SCORE_LABEL_SIZE, SCORE_VALUE_SIZE } from '../../src/screens/endMetrics';
 import * as plan from '../../src/screens/station/planMetrics';
+import { continueHeight } from '../../src/screens/station/shiftMetrics';
+import { endedState, ENDINGS } from '../../test-support/stationFixtures';
 import { consoleRows, type ConsoleRow } from '../../test-utils/consoleRows';
 
 const EDGES: ConsoleRow[] = [
@@ -123,6 +127,86 @@ describe.each(langs)('station plan in %s', (lang) => {
         fits('info band', plan.infoNeed(scale), info.height);
       }
     }
+  });
+});
+
+const END_ROWS: ConsoleRow[] = [...consoleRows('end'), ...EDGES].filter((row, i, all) => all.findIndex((r) => r[0] === row[0]) === i);
+
+function endSpecOf(w: number, h: number, fs: number) {
+  const scale = effectiveTextScale(fs, 1);
+  return { scale, spec: layoutSpec({ width: w, height: h, textScale: scale }, 'end') };
+}
+
+/** Whether the end screen's HUD has to cut the heading `title`. */
+function resultCut(spec: ReturnType<typeof layoutSpec>, scale: number, title: string): boolean {
+  const consoleMode = spec.mode === 'console';
+  return plan.resultTitleCut(spec.regions.content.width, consoleMode ? spec.regions.hud.height : undefined, scale, title, [t('station.detail.open'), t('hud.settings')]);
+}
+
+describe('the endings', () => {
+  it('are a win and the three ways to lose, each with its own cause', () => {
+    setLang('en');
+    const all = ENDINGS.map((e) => buildStationEndModel(endedState(e), STATION_CONTENT));
+    expect(all.map((m) => m.result)).toEqual(['won', 'lost', 'lost', 'lost']);
+    expect(all.map((m) => m.cause)).toEqual(['won', 'crew', 'air', 'tier'].map((c) => t(`station.end.cause.${c}` as StationStringKey)));
+  });
+});
+
+describe.each(langs)('station end screen in %s', (lang) => {
+  it.each(END_ROWS)('%s: the score and the cause fit the primary region', (_l, w, h, fs) => {
+    setLang(lang);
+    const { scale, spec } = endSpecOf(w, h, fs);
+    expect(spec.mode).toBe('console');
+    const inner = spec.regions.primary.width - 2 * plan.RESULT_PAD;
+    const label = t('station.score.title');
+    for (const e of ENDINGS) {
+      const m = buildStationEndModel(endedState(e), STATION_CONTENT);
+      // A result the HUD has to cut is written out in the primary region too, and takes its room.
+      const cut = resultCut(spec, scale, m.title);
+      fits(`primary of ${e}`, plan.resultNeed(scale, cut), spec.regions.primary.height);
+      if (cut) fits(`lines of "${m.title}"`, plan.wrapLines(m.title, inner, plan.RESULT_TITLE_SIZE, scale), plan.RESULT_TITLE_LINES);
+      fits(`lines of "${m.cause}"`, plan.wrapLines(m.cause, inner, plan.CAUSE_SIZE * plan.CAUSE_MIN_SCALE, scale), plan.CAUSE_LINES);
+      // The plate's one row: the word and the number.
+      fits(
+        `score row of ${e}`,
+        plan.oneLineWidth(label, SCORE_LABEL_SIZE, scale, plan.SCORE_MIN_SCALE) +
+          plan.SCORE_GAP +
+          plan.oneLineWidth(String(m.score), SCORE_VALUE_SIZE, scale, plan.SCORE_MIN_SCALE),
+        inner - plan.SCORE_FRAME_X,
+      );
+    }
+  });
+
+  it.each(END_ROWS)('%s: New run and Games fit the rail on one line each', (_l, w, h, fs) => {
+    setLang(lang);
+    const { scale, spec } = endSpecOf(w, h, fs);
+    const landscape = spec.orientation === 'landscape';
+    fits('rail', plan.resultRailHeight(scale), spec.regions.actions.height);
+    fits('48 <= button', plan.TOUCH_MIN, plan.resultButtonHeight(scale));
+    const inner = plan.railInnerWidth(landscape ? spec.regions.actions.width : spec.regions.content.width);
+    for (const label of [t('station.end.again'), t('hub.games')]) {
+      fits(label, plan.oneLineWidth(label, plan.END_SIZE, scale, plan.END_MIN_SCALE) + plan.END_FRAME_X, inner);
+    }
+  });
+
+  // The rail starts where the report's and the plan's do (one region plan for every screen).
+  it.each(END_ROWS)('%s: Continue sat where New run is (not Games), and New run is clear of End shift', (_l, w, h, fs) => {
+    setLang(lang);
+    const { scale, spec } = endSpecOf(w, h, fs);
+    expect(layoutSpec({ width: w, height: h, textScale: scale }, 'shift').regions).toEqual(spec.regions);
+    const newRunBottom = plan.RAIL_PAD + plan.resultButtonHeight(scale);
+    const gamesTop = newRunBottom + plan.RAIL_GAP;
+    fits('Continue above Games', plan.RAIL_PAD + continueHeight(scale), gamesTop - plan.RAIL_GAP);
+    // The second tap of a double tap on New run lands on the new plan's rail, above its End shift.
+    const endShiftTop = plan.RAIL_PAD + lineHeight(plan.ORDERS_SIZE, scale) + plan.messageBoxHeight(scale) + 2 * plan.RAIL_GAP;
+    fits('New run above End shift', newRunBottom, endShiftTop);
+  });
+
+  // The 320 dp wide phone at 130% has no room for it: there the primary region writes it out (see above).
+  it.each(EDGES.filter(([, w, , fs]) => w > 320 || fs === 1))('%s: the HUD shows the whole result beside Details and Settings', (_l, w, h, fs) => {
+    setLang(lang);
+    const { scale, spec } = endSpecOf(w, h, fs);
+    for (const title of [t('station.end.won'), t('station.end.lost')]) expect([title, resultCut(spec, scale, title)]).toEqual([title, false]);
   });
 });
 

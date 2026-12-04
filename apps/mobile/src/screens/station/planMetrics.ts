@@ -11,8 +11,11 @@ import type { ResourceId } from '@kinfall/core/station/types';
 import { t } from '@kinfall/core/platform/i18n';
 import type { StationStringKey } from '@kinfall/core/platform/strings.station';
 
+import { hudPlan } from '../../ui/hudMetrics';
 import { lineHeight } from '../battleMetrics';
+import { scoreHeight } from '../endMetrics';
 import { CHAR_EM, textLines, textWidth } from '../textFit';
+import { buttonHeight } from '../titleMetrics';
 
 /** Smallest touch target (dp), both ways. */
 export const TOUCH_MIN = 48;
@@ -187,6 +190,48 @@ export function railPinned(scale: number): number {
 /** Width inside the rail's padding. */
 export function railInnerWidth(railWidth: number): number {
   return railWidth - 2 * RAIL_PAD;
+}
+
+// ---- the end screen (screen id `end`) ----
+// The primary region holds the score on a plate (endMetrics' plate, like Kinfall's) and the cause under it, with
+// the result written out above them when the HUD has to cut its heading (large text on a narrow window); the rail
+// holds New run and Games. The score terms are in the Details sheet.
+export const RESULT_PAD = 4;
+export const RESULT_GAP = 8;
+/** The plate's row: the word "Score" and the number, each one line that shrinks to fit. */
+export const SCORE_GAP = 12;
+export const SCORE_MIN_SCALE = 0.7;
+/** Horizontal room the plate's frame and padding take (Plate's default: 4 cells and 4 dp each side). */
+export const SCORE_FRAME_X = 2 * (4 * FRAME_CELL_MAX + 4);
+export const CAUSE_SIZE = 15;
+export const CAUSE_LINES = 3;
+export const CAUSE_MIN_SCALE = 0.8;
+
+export const RESULT_TITLE_SIZE = 16;
+export const RESULT_TITLE_LINES = 2;
+
+/** Whether the HUD (`height` undefined in the fallback) has to cut the result beside `buttons`. */
+export function resultTitleCut(width: number, height: number | undefined, scale: number, title: string, buttons: string[]): boolean {
+  return hudPlan({ width, ...(height === undefined ? {} : { height }), scale, title, chips: [], compact: '', buttons }).titleCut;
+}
+
+/** What the primary region needs: the result (when `titled`), the plate, the cause at its most lines and the padding. */
+export function resultNeed(scale: number, titled: boolean): number {
+  const title = titled ? RESULT_TITLE_LINES * lineHeight(RESULT_TITLE_SIZE, scale) + RESULT_GAP : 0;
+  return 2 * RESULT_PAD + title + scoreHeight(scale) + RESULT_GAP + CAUSE_LINES * lineHeight(CAUSE_SIZE, scale);
+}
+
+/**
+ * Height of New run and of Games: a button, and never less than the report's Continue (End shift's plate), so the
+ * second tap of a double tap on Continue can only land on New run, which waits (END_ARM_MS), never on Games.
+ */
+export function resultButtonHeight(scale: number): number {
+  return Math.max(buttonHeight(scale), endShiftHeight(scale));
+}
+
+/** The end screen's rail: New run and Games. */
+export function resultRailHeight(scale: number): number {
+  return 2 * RAIL_PAD + 2 * resultButtonHeight(scale) + RAIL_GAP;
 }
 
 // ---- text estimates ----

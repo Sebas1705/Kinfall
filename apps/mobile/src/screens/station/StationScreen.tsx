@@ -1,9 +1,10 @@
 // The Station route: opens the station session's save slot on mount (which waits for the writes of an earlier
 // visit, then resumes the campaign, starts one or reports a corrupt save) and draws the view of its snapshot:
-// loading, the plan, the shift report or the corrupt save. It also holds the build sheet over the plan, which closes
-// by itself when the plan it was opened on is gone (another screen, a new campaign, a reopened slot). A language
-// change re-labels the visible screen through the session (`refresh`: the view, the selection and the focus stay).
-// Each view handles Android back itself; while nothing is drawn yet (loading, the end screen), back leaves.
+// loading, the plan, the shift report, the end of the campaign or the corrupt save. It also holds the build sheet
+// over the plan, which closes by itself when the plan it was opened on is gone (another screen, a new campaign, a
+// reopened slot). A language change re-labels the visible screen through the session (`refresh`: the view, the
+// selection and the focus stay).
+// Each view handles Android back itself; while nothing is drawn yet (loading), back leaves.
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
 
@@ -14,6 +15,7 @@ import { BuildSheet } from './BuildSheet';
 import { CorruptView } from './CorruptView';
 import { PlanView } from './PlanView';
 import { ShiftView } from './ShiftView';
+import { StationEndView } from './StationEndView';
 
 export interface StationScreenProps {
   /** Leaves the station (back to the hub); the save stays. */
@@ -50,7 +52,7 @@ export function StationScreen({ onExit }: StationScreenProps) {
   }, [building, buildSlot]);
   const openBuild = (slot: number) => setBuilding({ slot, arrival: session.getSnapshot().arrival });
 
-  const drawsOwnBack = view === 'station' || view === 'shift' || view === 'corrupt';
+  const drawsOwnBack = view !== 'loading';
   useEffect(() => {
     if (drawsOwnBack) return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -67,11 +69,12 @@ export function StationScreen({ onExit }: StationScreenProps) {
   } else if (view === 'shift') {
     // A new report (another arrival) starts its own animation; a redraw (a language change) keeps it.
     body = <ShiftView key={arrival} onExit={onExit} />;
+  } else if (view === 'end') {
+    body = <StationEndView onExit={onExit} />;
   } else if (view === 'corrupt') {
     body = <CorruptView onExit={onExit} />;
   } else {
-    // Loading, or a view this route does not draw yet (the end screen).
-    body = <View style={[styles.fill, { backgroundColor: theme.bg }]} testID={view === 'loading' ? 'station-loading' : 'station-pending'} />;
+    body = <View style={[styles.fill, { backgroundColor: theme.bg }]} testID="station-loading" />;
   }
   return (
     <View style={[styles.fill, { backgroundColor: theme.bg }]} testID="station-screen">
