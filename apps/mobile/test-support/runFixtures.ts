@@ -12,7 +12,7 @@ export const STARTER = CONTENT.starters[0]!;
 
 export interface MemoryStorage extends AsyncStorageLike {
   data: Map<string, string>;
-  /** Every setItem value for the run key, in call order. */
+  /** Every setItem value for the tracked key (the run key unless given), in call order. */
   writes: string[];
   removes: number;
   /** Highest number of setItem/removeItem calls in flight at once. */
@@ -24,8 +24,9 @@ export interface MemoryStorage extends AsyncStorageLike {
   release(): void;
 }
 
-/** In-memory AsyncStorageLike with failure and hold switches. */
-export function memoryStorage(initial: Record<string, string> = {}): MemoryStorage {
+/** In-memory AsyncStorageLike with failure and hold switches; `writes` tracks `key` (the run slot by default). */
+export function memoryStorage(initial: Record<string, string> = {}, key: string = RUN_KEY): MemoryStorage {
+  const tracked = key;
   const pending: Array<() => void> = [];
   let inFlight = 0;
   const store: MemoryStorage = {
@@ -48,7 +49,7 @@ export function memoryStorage(initial: Record<string, string> = {}): MemoryStora
         if (store.hold) await new Promise<void>((r) => pending.push(r));
         const err = store.failNext.shift();
         if (err) throw err;
-        if (key === RUN_KEY) store.writes.push(value);
+        if (key === tracked) store.writes.push(value);
         store.data.set(key, value);
       } finally {
         inFlight--;
