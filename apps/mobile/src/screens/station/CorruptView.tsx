@@ -4,7 +4,7 @@
 // save untouched; back first drops an open question.
 import { t } from '@kinfall/core/platform/i18n';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { AccessibilityInfo, BackHandler, ScrollView, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, StyleSheet, View } from 'react-native';
 
 import { useLang } from '../../platform/LangContext';
 import { useStationSession } from '../../station/useStationSession';
@@ -13,18 +13,21 @@ import { AppText } from '../../ui/AppText';
 import { Button } from '../../ui/Button';
 import { ConfirmPanel } from '../../ui/ConfirmPanel';
 import { Hud } from '../../ui/Hud';
-import { Screen } from '../../ui/Screen';
+import { RevealScroll, Screen } from '../../ui/Screen';
 import { useSheetBackdropProps } from '../../ui/Sheet';
 import { useLayoutSpec } from '../../ui/useLayoutSpec';
 import { useSettingsSheet } from '../../ui/useSettingsSheet';
 import { RAIL_GAP, RAIL_PAD } from './planMetrics';
 import { StationSaveBanner } from './PlanView';
 
+const RAIL_INSETS = { top: RAIL_PAD, bottom: RAIL_PAD, left: RAIL_PAD, right: RAIL_PAD };
+
 export function CorruptView({ onExit }: { onExit: () => void }) {
   const { session, snapshot } = useStationSession();
   const lang = useLang();
   const theme = useTheme();
-  const consoleMode = useLayoutSpec('station').mode === 'console';
+  const spec = useLayoutSpec('station');
+  const consoleMode = spec.mode === 'console';
   const [confirming, setConfirming] = useState(false);
   const confirmingRef = useRef(confirming);
   confirmingRef.current = confirming;
@@ -91,10 +94,12 @@ export function CorruptView({ onExit }: { onExit: () => void }) {
   ) : (
     <Button label={t('station.save.discard')} onPress={() => setConfirming(true)} testID="station-discard" />
   );
+  // The question can outgrow a console rail (large text, Spanish): the rail then scrolls, and the panel reveals
+  // itself there (ConfirmPanel asks its scroll area), so yes and no are never left below the fold.
   const rail = consoleMode ? (
-    <ScrollView style={styles.fill} contentContainerStyle={styles.rail} testID="station-corrupt-rail">
+    <RevealScroll style={styles.fill} contentPadding={RAIL_INSETS} maxWidth={spec.regions.content.width} testID="station-corrupt-rail">
       {choice}
-    </ScrollView>
+    </RevealScroll>
   ) : (
     <View style={styles.rail}>{choice}</View>
   );
