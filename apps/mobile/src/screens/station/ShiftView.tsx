@@ -6,7 +6,8 @@
 //
 // Continue (and Android back, unless a sheet is open) shows the rest at once during the animation and moves to the
 // next plan after it. It does nothing for CONTINUE_ARM_MS after the report arrives (the second tap of a double tap on
-// End shift lands here) and again after a press showed the rest. Reduced motion shows everything at once. The
+// End shift lands here), again after a press showed the rest, and again when the ticks finish by themselves (a press
+// meant to skip them that arrives just after must not leave the report). Reduced motion shows everything at once. The
 // simulation never waits for this screen: the shift is already resolved and saved; only the drawing is paced.
 //
 // Announcements: the summary enters a polite live region once complete (and at least ANNOUNCE_MS after arriving, so
@@ -154,7 +155,8 @@ export function ShiftView({ onExit }: { onExit: () => void }) {
     return () => clearInterval(timer);
   }, [complete, total]);
 
-  // ---- Continue: armed CONTINUE_ARM_MS after arriving, and again after a press showed the rest ----
+  // ---- Continue: armed CONTINUE_ARM_MS after arriving, again after a press showed the rest, and again when the
+  // ticks finish by themselves (a press meant to skip them may arrive just after) ----
   const armed = useRef(false);
   const [armEpoch, setArmEpoch] = useState(0);
   useEffect(() => {
@@ -162,12 +164,31 @@ export function ShiftView({ onExit }: { onExit: () => void }) {
     const timer = setTimeout(() => (armed.current = true), CONTINUE_ARM_MS);
     return () => clearTimeout(timer);
   }, [armEpoch]);
+  /** True once a press showed the rest (that press re-armed already). */
+  const skipped = useRef(false);
+  /** Complete on the first render (reduced motion) is covered by the arrival's arm. */
+  const wasComplete = useRef(complete);
+  const rearm = useRef(false);
+  if (complete && !wasComplete.current) {
+    wasComplete.current = true;
+    if (!skipped.current) {
+      // Disarmed in the render that completes, so no press slips in before the effect restarts the wait.
+      armed.current = false;
+      rearm.current = true;
+    }
+  }
+  useEffect(() => {
+    if (!rearm.current) return;
+    rearm.current = false;
+    setArmEpoch((e) => e + 1);
+  }, [complete]);
   const completeRef = useRef(complete);
   completeRef.current = complete;
   const continued = useRef(false);
   const onContinue = useCallback(() => {
     if (!armed.current || continued.current) return;
     if (!completeRef.current) {
+      skipped.current = true;
       armed.current = false;
       setShown(total);
       setArmEpoch((e) => e + 1);

@@ -165,6 +165,22 @@ describe('station shift report', () => {
     expect(session.getSnapshot().view).toBe('shift');
   });
 
+  it('arms again when the ticks finish by themselves: a press meant to skip them does not leave the report', async () => {
+    const { session } = await renderReport();
+    // The arrival's arm is long over by the sixth tick.
+    expect(6 * TICK_MS).toBeGreaterThan(CONTINUE_ARM_MS);
+    await advance(6 * TICK_MS);
+    expect(summary()).toBeTruthy();
+    await press();
+    expect(session.getSnapshot().view).toBe('shift');
+    await advance(CONTINUE_ARM_MS - 1);
+    await pressBack();
+    expect(session.getSnapshot().view).toBe('shift');
+    await advance(1);
+    await press();
+    expect(session.getSnapshot().view).toBe('station');
+  });
+
   it('reduced motion shows all at once', async () => {
     reduceMotion = true;
     const { session } = await renderReport();
