@@ -17,6 +17,7 @@ import { RunScreen } from '../../src/screens/RunScreen';
 import { shownOf } from '../../src/battle/sceneModel';
 import { battleOf, flush, mockAnimations, sessionInBattle } from '../../test-support/battleFixtures';
 import { makeSession, memoryStorage, RUN_KEY } from '../../test-support/runFixtures';
+import { answerLater } from '../../test-utils/answerLater';
 
 type BackFn = Parameters<typeof BackHandler.addEventListener>[1];
 
@@ -273,7 +274,7 @@ describe('battle screen', () => {
     await fireEvent.press(screen.getByTestId('hud-settings'));
     await fireEvent.press(screen.getByTestId('abandon'));
     expect(screen.getByText('Abandon this run? Your save will be deleted.')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('abandon-confirm-yes'));
+    await answerLater(() => fireEvent.press(screen.getByTestId('abandon-confirm-yes')));
     expect(onExit).toHaveBeenCalledTimes(1);
     await flush();
     await session.whenIdle();

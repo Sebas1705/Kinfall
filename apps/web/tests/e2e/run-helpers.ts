@@ -238,4 +238,10 @@ export async function continueSavedRun(page: Page): Promise<void> {
   await expect(page.locator('#screen-title')).toBeHidden();
 }
 
+/** A player reads a destructive question before answering it; a pointer cannot answer yes at once. */
+export async function answerYes(button: Locator): Promise<void> {
+  await button.page().waitForTimeout(1100);
+  await button.click();
+}
+
 export const readSave = (page: Page): Promise<string | null> => page.evaluate((key) => localStorage.getItem(key), SAVE_KEY);

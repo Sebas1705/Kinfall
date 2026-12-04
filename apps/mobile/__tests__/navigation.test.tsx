@@ -15,6 +15,7 @@ import { defaultAsyncStorage } from '../src/platform/asyncStorage';
 import { createRunSession } from '../src/run/session';
 import { closeTitleOptions, openDevTools, openTitleOptions, playFromHub } from '../test-support/devTools';
 import { firstNode, makeSession, memoryStorage, RUN_KEY, STARTER, type MemoryStorage } from '../test-support/runFixtures';
+import { answerLater } from '../test-utils/answerLater';
 
 type BackFn = Parameters<typeof BackHandler.addEventListener>[1];
 /** Calls a back handler the way BackHandler does (the event carries nothing we read). */
@@ -145,7 +146,7 @@ describe('app navigation', () => {
     expect(handled).toBe(true);
     expect(await screen.findByTestId('abandon-confirm')).toBeTruthy();
     expect(route()).toBe('Run');
-    await user.press(screen.getByTestId('abandon-confirm-yes'));
+    await answerLater(() => user.press(screen.getByTestId('abandon-confirm-yes')));
 
     expect(await screen.findByTestId('title-screen')).toBeTruthy();
     await waitFor(() => expect(route()).toBe('Title'));
