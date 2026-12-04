@@ -6,7 +6,8 @@
 // pinned under the list (see Sheet.tsx, requirement b). On iOS the plan's line already speaks it.
 //
 // The sheet opens over the finger that pressed the cell, so a press on a module within BUILD_ARM_MS of opening is
-// ignored. Building applies the order and closes; if the session ignored it (its order guard) the sheet stays.
+// ignored, and so is a tap outside (it would close the sheet; Close and Android back work at once). Building applies
+// the order and closes; if the session ignored it (its order guard) the sheet stays.
 // Render it as a sibling of the Screen (PlanView's `sheet`), always mounted, with `slot` null while closed.
 import type { SlotAction } from '@kinfall/core/models/station';
 import { t } from '@kinfall/core/platform/i18n';
@@ -129,6 +130,7 @@ export function BuildSheet({ slot, onClose }: BuildSheetProps) {
       onClose={close}
       title={t('station.build.title', { n: shown.current.slot + 1 })}
       screen="station"
+      scrimArmMs={BUILD_ARM_MS}
       testID="station-build"
       footer={
         // Mounted (with a height) before anything is said: Android speaks a live region when its content changes.

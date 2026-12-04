@@ -235,6 +235,40 @@ describe('station build sheet', () => {
     });
   });
 
+  it('a tap outside within BUILD_ARM_MS of opening does not close it; Close and back work at once', async () => {
+    // A double tap on an empty cell: the first opens the sheet, the second lands on the scrim.
+    const user = userEvent.setup();
+    const { session } = await renderStation('fresh');
+    const scrim = () => screen.getByTestId('station-build-scrim', { includeHiddenElements: true });
+    await withClock(async (setNow) => {
+      await openSheet(user, session);
+      await user.press(scrim());
+      expect(isOpen()).toBe(true);
+      setNow(1_000 + BUILD_ARM_MS - 1);
+      await user.press(scrim());
+      expect(isOpen()).toBe(true);
+      // Back and Close are deliberate: no wait.
+      await pressBack();
+      expect(isOpen()).toBe(false);
+      await openSheet(user, session);
+      await user.press(screen.getByTestId('station-build-close'));
+      expect(isOpen()).toBe(false);
+      // Each opening arms again; after the wait a tap outside closes it.
+      await openSheet(user, session);
+      setNow(1_000 + 2 * BUILD_ARM_MS - 2);
+      await user.press(scrim());
+      expect(isOpen()).toBe(true);
+      setNow(1_000 + 2 * BUILD_ARM_MS);
+      await user.press(scrim());
+      expect(isOpen()).toBe(false);
+      // Other sheets (opened by a button, not over a cell) still close on a tap outside at once.
+      await user.press(screen.getByTestId('station-details'));
+      expect(screen.queryByTestId('station-detail-sheet')).not.toBeNull();
+      await user.press(screen.getByTestId('station-detail-sheet-scrim', { includeHiddenElements: true }));
+      expect(screen.queryByTestId('station-detail-sheet')).toBeNull();
+    });
+  });
+
   it('after it, builds once and closes', async () => {
     const user = userEvent.setup();
     const { session, storage } = await renderStation('fresh');
