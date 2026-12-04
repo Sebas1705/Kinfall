@@ -12,7 +12,8 @@ import type { StationState } from '@kinfall/core/station/state';
 import { AccessibilityInfo, BackHandler, Dimensions, Platform } from 'react-native';
 
 import { LangContext } from '../../src/platform/LangContext';
-import { CONTINUE_ARM_MS, TICK_MS, summaryText } from '../../src/screens/station/shiftMetrics';
+import { resetMotionSettingForTests, setAppReduceMotion } from '../../src/platform/motionSetting';
+import { ANNOUNCE_MS, CONTINUE_ARM_MS, TICK_MS, summaryText } from '../../src/screens/station/shiftMetrics';
 import { StationScreen } from '../../src/screens/station/StationScreen';
 import type { StationSession } from '../../src/station/session';
 import { StationSessionProvider } from '../../src/station/useStationSession';
@@ -50,6 +51,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  resetMotionSettingForTests();
   jest.useRealTimers();
   jest.restoreAllMocks();
   setLang('en');
@@ -301,5 +303,55 @@ describe('station shift report', () => {
     expect(within(screen.getByTestId('station-tick-6')).getByText(/Sin energía/)).toBeTruthy();
     expect(summary()!.props.accessibilityLabel).toBe(summaryText(session.getSnapshot().shift!));
     expect(within(screen.getByTestId('station-continue')).getByText('Continuar')).toBeTruthy();
+  });
+
+  it('with the app switch on, the summary shows at once but enters the live region only after it was committed empty', async () => {
+    setAppReduceMotion(true);
+    const { session } = await renderReport();
+    const text = summaryText(session.getSnapshot().shift!);
+    expect(ticksShown()).toBe(6);
+    // Shown once, outside the region, which is mounted empty (Android reads changes, not what a region is inserted with).
+    expect(screen.getAllByTestId('station-summary')).toHaveLength(1);
+    expect(summary()!.props.accessibilityLabel).toBe(text);
+    expect(within(live()).queryByTestId('station-summary')).toBeNull();
+    await advance(ANNOUNCE_MS - 1);
+    expect(within(live()).queryByTestId('station-summary')).toBeNull();
+    await advance(1);
+    expect(within(live()).getByTestId('station-summary').props.accessibilityLabel).toBe(text);
+    expect(screen.getAllByTestId('station-summary')).toHaveLength(1);
+    // The arm is unchanged: still CONTINUE_ARM_MS from the arrival.
+    await advance(CONTINUE_ARM_MS - ANNOUNCE_MS - 1);
+    await press();
+    expect(session.getSnapshot().view).toBe('shift');
+    await advance(1);
+    await press();
+    expect(session.getSnapshot().view).toBe('station');
+  });
+
+  it('with the app switch on, unmounting before the summary enters the live region leaves no timer', async () => {
+    setAppReduceMotion(true);
+    const { unmount } = await renderReport();
+    expect(within(live()).queryByTestId('station-summary')).toBeNull();
+    await act(async () => unmount());
+    jest.runAllTicks();
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('a console/fallback flip after the summary was announced does not put it back into the live region empty-first or twice', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const speak = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    speak.mockClear();
+    setAppReduceMotion(true);
+    await renderReport();
+    await advance(ANNOUNCE_MS);
+    expect(within(live()).getByTestId('station-summary')).toBeTruthy();
+    for (const fontScale of [2, 1]) {
+      await act(async () => {
+        Dimensions.set({ window: { width: 360, height: 640, scale: 2.625, fontScale }, screen: { width: 360, height: 640, scale: 2.625, fontScale } });
+      });
+      expect(screen.getAllByTestId('station-summary')).toHaveLength(1);
+    }
+    await advance(1000);
+    expect(speak).toHaveBeenCalledTimes(1);
   });
 });

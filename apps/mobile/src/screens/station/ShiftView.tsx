@@ -9,8 +9,8 @@
 // End shift lands here) and again after a press showed the rest. Reduced motion shows everything at once. The
 // simulation never waits for this screen: the shift is already resolved and saved; only the drawing is paced.
 //
-// Announcements: the summary enters a polite live region once complete, so Android reads it once as a whole; iOS is
-// told the same text once. The ticks are no live region. A language change re-labels everything in place: the ticks
+// Announcements: the summary enters a polite live region once complete (and at least ANNOUNCE_MS after arriving, so
+// the region was committed empty first), so Android reads it once as a whole; iOS is told the same text once. The ticks are no live region. A language change re-labels everything in place: the ticks
 // shown stay (the animation goes on from there), and a summary already announced is redrawn outside the live region
 // (removing text from a live region says nothing), so it is not read again.
 //
@@ -39,6 +39,7 @@ import { useLayoutSpec } from '../../ui/useLayoutSpec';
 import { useSettingsSheet } from '../../ui/useSettingsSheet';
 import { StationSaveBanner } from './PlanView';
 import {
+  ANNOUNCE_MS,
   CONTINUE_ARM_MS,
   HEAD_MIN_SCALE,
   HEAD_SIZE,
@@ -192,6 +193,14 @@ export function ShiftView({ onExit }: { onExit: () => void }) {
   if (complete && doneLang.current === null) doneLang.current = lang;
   if (doneLang.current !== null && doneLang.current !== lang) spent.current = true;
   const fresh = complete && !spent.current && model !== null;
+  // The live region must be committed empty before the summary enters it (a report shown at once, with reduced motion,
+  // is complete on its first commit). Until then the summary is drawn outside it: one copy either way.
+  const [liveReady, setLiveReady] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLiveReady(true), ANNOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  const inLive = fresh && liveReady;
   const text = model ? summaryText(model) : '';
   const speakKey = fresh && spokenArrival.get(session) !== snapshot.arrival ? snapshot.arrival : null;
   useAnnounce(speakKey, text);
@@ -252,9 +261,9 @@ export function ShiftView({ onExit }: { onExit: () => void }) {
     <View style={styles.summaryBlock}>
       {/* Always mounted, so the summary entering it is a change Android reads; empty again once it is spent. */}
       <View accessibilityLiveRegion="polite" testID="station-summary-live">
-        {fresh ? <Summary model={model} /> : null}
+        {inLive ? <Summary model={model} /> : null}
       </View>
-      {complete && !fresh ? <Summary model={model} /> : null}
+      {complete && !inLive ? <Summary model={model} /> : null}
     </View>
   );
   const rail = (

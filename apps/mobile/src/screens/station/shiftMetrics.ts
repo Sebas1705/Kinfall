@@ -19,6 +19,12 @@ export const TICK_MS = 350;
  * the rest of it: the second tap of a double tap on End shift (or on Continue) must not skip the report.
  */
 export const CONTINUE_ARM_MS = 400;
+/**
+ * The summary's live region is mounted empty and the summary only enters it this long after the report arrives, at the
+ * earliest (the web's ANNOUNCE_MS): Android reads changes to a live region, not what it holds when inserted, which a
+ * report shown at once (reduced motion) would otherwise be.
+ */
+export const ANNOUNCE_MS = 100;
 
 // ---- the primary region: six ticks in two columns ----
 export const SHIFT_PAD = 2;
