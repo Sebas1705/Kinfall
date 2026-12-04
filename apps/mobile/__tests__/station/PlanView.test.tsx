@@ -11,6 +11,7 @@ import { deserializeStation } from '@kinfall/core/station/codec';
 import { STATION_CONTENT } from '@kinfall/core/station/content';
 import { ORDERS_PER_SHIFT } from '@kinfall/core/station/state';
 import type { Fixture } from '@kinfall/core/station/fixtures';
+import * as RN from 'react-native';
 import { AccessibilityInfo, BackHandler, Dimensions, Platform, StyleSheet } from 'react-native';
 
 import { LangContext } from '../../src/platform/LangContext';
@@ -21,6 +22,7 @@ import { CONTINUE_ARM_MS } from '../../src/screens/station/shiftMetrics';
 import { StationScreen } from '../../src/screens/station/StationScreen';
 import type { StationSession } from '../../src/station/session';
 import { StationSessionProvider } from '../../src/station/useStationSession';
+import { contrastRatio } from '../../src/theme';
 import type { MemoryStorage } from '../../test-support/runFixtures';
 import { makeStationSession, STATION_KEY, stationStorage, type TestClock } from '../../test-support/stationFixtures';
 import { answerLater } from '../../test-utils/answerLater';
@@ -150,6 +152,30 @@ describe('station plan', () => {
     const word = StyleSheet.flatten(within(cell(plain.slot)).getByText(softBreaks(t(`station.module.${plain.moduleId}.name` as StationStringKey)), { includeHiddenElements: true }).props.style);
     expect(word.marginTop ?? 0).toBe(0);
   });
+
+  it.each(['light', 'dark'] as const)(
+    'a mark is backed by its frame body, selected or not, so it reads over a border line (%s)',
+    async (scheme) => {
+      // In 48 dp cells the mark lies on the frame's top border; the emulator showed it straddling the selected
+      // plate's gold, purple and black lines at 360x640, text 130%.
+      jest.spyOn(RN, 'useColorScheme').mockImplementation(() => scheme);
+      const user = userEvent.setup();
+      const { session } = await renderStation('late');
+      const marked = session.getSnapshot().station!.slots.filter((c) => c.moduleId && (c.offline || c.health! < 100 || c.crew! < c.crewNeeded!));
+      await user.press(cell(marked[0]!.slot));
+      expect(session.getSnapshot().selected).toBe(marked[0]!.slot);
+      const bodies = new Set<string>();
+      for (const c of marked) {
+        const body = StyleSheet.flatten(cell(c.slot).props.style).backgroundColor as string;
+        const mark = StyleSheet.flatten(within(cell(c.slot)).getByTestId(`station-slot-${c.slot}-mark`, { includeHiddenElements: true }).props.style);
+        expect([c.slot, mark.backgroundColor]).toEqual([c.slot, body]);
+        expect(contrastRatio(mark.color as string, body)).toBeGreaterThanOrEqual(4.5);
+        bodies.add(body);
+      }
+      // The selected plate and the plain buttons both appear (their bodies differ).
+      expect(bodies.size).toBe(2);
+    },
+  );
 
   it('locked cells do nothing when pressed', async () => {
     const user = userEvent.setup();

@@ -59,7 +59,7 @@ function Cell({ cell, selected, onPress, fixed, minHeight, ref }: CellProps) {
       padX={CELL_PAD_X}
       padY={CELL_PAD_Y}
     >
-      {({ textColor }) => (
+      {({ textColor, bodyColor }) => (
         <>
           {/* Hidden from readers: the cell's accessible name already says it. */}
           <AppText
@@ -79,7 +79,7 @@ function Cell({ cell, selected, onPress, fixed, minHeight, ref }: CellProps) {
           </AppText>
           {mark ? (
             <Text
-              style={[styles.mark, { color: textColor }]}
+              style={[styles.mark, { color: textColor, backgroundColor: bodyColor }]}
               allowFontScaling={false}
               importantForAccessibility="no"
               accessibilityElementsHidden
@@ -132,6 +132,8 @@ const styles = StyleSheet.create({
   name: { fontSize: NAME_SIZE, textAlign: 'center' },
   module: { fontWeight: '600' },
   struck: { textDecorationLine: 'line-through' },
+  // The mark can lie on the frame's top border in the tightest cells (48 dp, 360x640 at text 130%), so it is
+  // backed by the frame's body colour: its text colour keeps its contrast pair over the border's lines.
   mark: { position: 'absolute', top: MARK_TOP, right: MARK_RIGHT, fontSize: MARK_SIZE, lineHeight: MARK_SIZE, fontWeight: '700' },
   // Centred below the mark's band (see planMetrics.MARK_BAND).
   underMark: { marginTop: MARK_BAND },
