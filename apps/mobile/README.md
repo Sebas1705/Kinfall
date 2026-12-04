@@ -142,4 +142,4 @@ npx expo run:android                                # builds and installs the de
 maestro test .maestro                               # every flow; or: maestro test .maestro/smoke-run.yaml
 ```
 
-The flows were checked against the Maestro docs and parsed as YAML, but they have **not** been run yet: Maestro is not installed on the development machine. The steps of `smoke-station.yaml` were replayed by hand with `adb` taps on an emulator (same ids, same result), which is not a Maestro run. The first device run is an owner step.
+The flows were checked against the Maestro docs and parsed as YAML, but they have **not** been run yet: Maestro is not installed on the development machine. The steps of `smoke-station.yaml` were replayed by hand with `adb` taps on an emulator, on the flow's ids and in its order (the first enabled order on shift 1 was "Upgrade (25 cr)"), which is not a Maestro run. The first device run is an owner step.

@@ -92,7 +92,7 @@ TalkBack:
 - The sheets hide the screen behind them from TalkBack while open, and closing one returns the focus to what opened it (a cell, **Build here**, **Details**, **Settings**).
 - The report's ticks are not marked busy while they play: React Native on Android adds "busy" to an element's description and never takes it off, so TalkBack would keep saying it after the report completed.
 
-The cell's mark sits in a 5 dp band above the name, in the cell's top right corner (`MARK_TOP`, `MARK_BAND` in `planMetrics.ts`; tests in `PlanView.test.tsx` and `planMetrics.test.ts` keep the name below the mark and the mark clear of the selected cell's plate border). In the tightest console cells (48 dp, for example 360x640 at text 130%) the mark still touches the cell's top frame; a taller band does not fit the budgets. What was seen on the emulator and what was not checked is in the [Android QA note](superpowers/notes/2026-12-04-station-android-qa.md).
+The cell's mark sits in a 5 dp band above the name, in the cell's top right corner (`MARK_TOP`, `MARK_BAND` in `planMetrics.ts`; tests in `PlanView.test.tsx` and `planMetrics.test.ts` keep the name below the mark and the mark inside the selected cell's plate border on the right). In the tightest console cells (48 dp, for example 360x640 at text 130%) the mark still lies on the cell's top border, so it is backed by the frame's body colour (no extra height) and keeps its contrast over the border's lines; `PlanView.test.tsx` checks that backing in light and dark. A taller band does not fit the budgets. What was seen on the emulator and what was not checked is in the [Android QA note](superpowers/notes/2026-12-04-station-android-qa.md).
 
 ## Save slot
 

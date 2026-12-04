@@ -31,7 +31,7 @@ The Android station has its own checks below.
 
 The Android station screens (branch `feat/station-android`, [how they work](station.md#screens-android)) were tested with Jest and by hand on one emulator (API 36, 1080x2400, also forced to 360x640 dp); no physical phone was used and Maestro is not installed ([QA note](superpowers/notes/2026-12-04-station-android-qa.md)). Build a debug or release APK from the branch and do these on a real Android phone:
 
-1. **Maestro:** run `maestro test apps/mobile/.maestro/smoke-station.yaml` as in [Mobile tests](../apps/mobile/README.md#mobile-tests). Its steps were replayed by hand with `adb`, not by Maestro.
+1. **Maestro:** run `maestro test apps/mobile/.maestro/smoke-station.yaml` as in [Mobile tests](../apps/mobile/README.md#mobile-tests). Its steps were replayed by hand with `adb` taps on the same ids and in the same order (the first enabled order on shift 1 was "Upgrade (25 cr)"), not by Maestro.
 2. **TalkBack**, which was only switched on (the focus landed on the plan's heading) and never walked:
    - after a build from the build sheet, the "done" line is spoken once the sheet has closed;
    - a disabled order or module is read with its reason, and a double tap on it announces the reason;
@@ -40,7 +40,7 @@ The Android station screens (branch `feat/station-android`, [how they work](stat
    - rotating between the console and the scrolling fallback does not repeat or cut the rail's live region;
    - the report's ticks are no longer read as "busy" after the summary (fixed on the emulator from a UI dump, not heard).
 3. **Small and narrow screens:** 320x640 dp at text 130% (margins around the grid were not looked at), and the hub at text 200% in Spanish in a short window (check that **Play** stays reachable).
-4. **Marks in tight cells:** at 360x640 dp with text 130% the `!` and hollow-circle marks touch the cell's top frame. Judge whether they stay readable; a taller band does not fit the layout budgets.
+4. **Marks in tight cells:** at 360x640 dp with text 130% the marks lie on the cell's top border, on a backing of the cell's body colour, the selected cell's plate included. The hollow circle was seen readable there in light and dark on the emulator; check `!` and `×` on the border too, and judge on a real screen. A taller band does not fit the layout budgets.
 5. **Configuration changes:** on the emulator a change of font scale, display size or dark mode while the app was open recreated the activity and put the app back on the hub (the station save was kept; **Play** resumed it). Check whether that also happens on the phone, and whether it is acceptable (it is app-wide, not station-specific).
 6. **Language and orientation:** play a few shifts in Spanish and English, in both orientations, at text 100% and 130%, light and dark.
 7. **Save:** kill the app during a report and reopen (it lands on the next plan); **Games** and back; Kinfall's own save stays untouched.
