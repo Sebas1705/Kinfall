@@ -15,7 +15,7 @@ import { RunSessionProvider } from '../../src/run/useRunSession';
 import { BattleView, hudLabel } from '../../src/screens/BattleView';
 import { RunScreen } from '../../src/screens/RunScreen';
 import { shownOf } from '../../src/battle/sceneModel';
-import { battleOf, flush, mockAnimations, sessionInBattle } from '../../test-support/battleFixtures';
+import { battleOf, flush, mockAnimations, sessionInBattle, turnPlaying } from '../../test-support/battleFixtures';
 import { makeSession, memoryStorage, RUN_KEY } from '../../test-support/runFixtures';
 
 type BackFn = Parameters<typeof BackHandler.addEventListener>[1];
@@ -123,7 +123,9 @@ describe('battle screen', () => {
       // The turn is applied (and its save queued) before anything plays; input is locked meanwhile.
       expect(act0).toHaveBeenCalledTimes(turns);
       expect(session.getSnapshot().run).not.toBe(before);
-      expect(screen.getByTestId('battle-choices').props.accessibilityState).toEqual({ busy: true });
+      // No busy state, ever: React Native's Android view manager adds "busy" to the content description and never
+      // takes it out again, so TalkBack would keep announcing the choices as busy. The disabled buttons say it.
+      expect(screen.getByTestId('battle-choices').props.accessibilityState?.busy).toBeUndefined();
       for (const c of choices()) expect(c.props.accessibilityState).toMatchObject({ disabled: true });
       await fireEvent.press(choices()[0]!);
       expect(act0).toHaveBeenCalledTimes(turns);
@@ -132,14 +134,17 @@ describe('battle screen', () => {
       writes = storage.writes.length;
       expect(storage.data.get(RUN_KEY)).toBe(serializeRun(session.getSnapshot().run!));
       // Each animation step finishes on its own budget, well inside the turn's watchdog.
-      for (let i = 0; i < 100 && screen.queryByTestId('battle-choices')?.props.accessibilityState?.busy; i++) {
+      for (let i = 0; i < 100 && turnPlaying(); i++) {
         await act(async () => {
           jest.advanceTimersByTime(100);
         });
         await flush();
       }
       const run = session.getSnapshot().run!;
-      if (run.phase.kind === 'battle') expectShows(run.phase.battle);
+      if (run.phase.kind === 'battle') {
+        expectShows(run.phase.battle);
+        expect(screen.getByTestId('battle-choices').props.accessibilityState?.busy).toBeUndefined();
+      }
       expect(turns).toBeLessThan(100);
     }
     expect(anims.started.length).toBeGreaterThan(0);

@@ -491,7 +491,8 @@ export function BattleView({ run, onEnd, onAbandon, onCancelAbandon, confirming,
   );
   const actions = (
     <View style={styles.actions} testID="battle-actions">
-      <View style={styles.choices} accessibilityState={{ busy }} testID="battle-choices">
+      {/* No busy state: React Native's Android view manager never takes "busy" out of the description again. */}
+      <View style={styles.choices} testID="battle-choices">
         {model?.prompt ? (
           <AppText ref={prompt} style={[styles.prompt, { color: theme.text }]} numberOfLines={1} accessibilityRole="header" testID="battle-prompt">
             {model.prompt}
