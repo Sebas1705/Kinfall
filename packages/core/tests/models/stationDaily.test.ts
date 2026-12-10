@@ -70,6 +70,17 @@ describe('daily controller', () => {
     expect(store.data.get(STATION_STORAGE_KEY)).toBe(campaign);
   });
 
+  it('tags the shift report with the day too', () => {
+    const shifts: (string | undefined)[] = [];
+    const store = fakeStorage();
+    const ui: StationUi = { showStation: () => {}, showShift: (m) => void shifts.push(m.daily?.date), showEnd: () => {}, showSavePrompt: () => {}, announce: () => {}, saveFailed: () => {} };
+    const c = createStationController({ content: C, storage: store, ui, newSeed: () => 'x', daily: { date: TODAY, book: createDailyBook(store, C) } });
+    c.start();
+    c.endPlan();
+    c.refresh();
+    expect(shifts).toEqual([TODAY, TODAY]);
+  });
+
   it('resumes the attempt of its date without counting another', () => {
     const store = fakeStorage();
     const first = setup(store);

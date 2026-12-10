@@ -182,7 +182,7 @@ export function createStationController(deps: StationControllerDeps): StationCon
       selectedSlot = null;
       save();
       phase = 'shift';
-      ui.showShift(buildShiftModel(after, content));
+      ui.showShift({ ...buildShiftModel(after, content), ...dailyTag() });
     },
     continue() {
       if (phase !== 'shift' || !state) return;
@@ -195,7 +195,7 @@ export function createStationController(deps: StationControllerDeps): StationCon
     },
     refresh() {
       if (!state) return;
-      if (phase === 'shift' && resolved) ui.showShift(buildShiftModel(resolved, content));
+      if (phase === 'shift' && resolved) ui.showShift({ ...buildShiftModel(resolved, content), ...dailyTag() });
       else if (phase === 'end') showEnd();
       else showStation(false);
     },

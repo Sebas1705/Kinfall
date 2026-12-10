@@ -69,6 +69,7 @@ export interface SlotAction {
 }
 
 export interface ShiftModel {
+  daily?: DailyTag;
   shift: number;
   /** Per tick: the resource values, then how many modules were offline (only when some were). */
   ticks: { n: number; lines: string[] }[];
