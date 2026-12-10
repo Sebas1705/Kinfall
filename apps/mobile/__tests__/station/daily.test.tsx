@@ -177,6 +177,40 @@ describe('daily challenge', () => {
     expect(shown('station-daily-panel')).toBe(true);
   });
 
+  it('draws a repeated refusal anew, inside a live region that is already there, so it is spoken again', async () => {
+    const rig = await open();
+    await openPanel(rig.session);
+    const region = screen.getByTestId('station-daily-message');
+    expect(region.props.accessibilityLiveRegion).toBe('polite');
+    expect(shown('station-daily-error')).toBe(false);
+    await enterCode(rig.session, 'hello');
+    const first = screen.getByTestId('station-daily-error');
+    await enterCode(rig.session, 'hello');
+    expect(screen.getByTestId('station-daily-error')).not.toBe(first);
+  });
+
+  it('warns for each slot on its own: the failed writes of one slot neither silence nor follow the other', async () => {
+    const storage = stationStorage();
+    const rig = await open(storage);
+    const setItem = storage.setItem.bind(storage);
+    storage.setItem = async () => {
+      throw new Error('disk full');
+    };
+    await openPanel(rig.session);
+    await press('station-daily-play');
+    await idle(rig.session);
+    expect(rig.session.getSnapshot().saveWarning).toBe('disk full');
+    await press('station-daily-back');
+    await idle(rig.session);
+    expect(rig.session.getSnapshot().saveWarning).toBeNull();
+    await wait(1000);
+    rig.clock.now += 1000;
+    await press('station-end-shift');
+    await idle(rig.session);
+    expect(rig.session.getSnapshot().saveWarning).toBe('disk full');
+    storage.setItem = setItem;
+  });
+
   it('leaves a damaged daily save as it is on the way back', async () => {
     const storage = stationStorage();
     storage.data.set(STATION_DAILY_KEY, 'junk');

@@ -5,7 +5,7 @@ import { t } from '@kinfall/core/platform/i18n';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { AccessibilityInfo, BackHandler, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
-import { useLang } from '../../platform/LangContext';
+import { useAnnounce } from '../../platform/announce';
 import { useStationSession } from '../../station/useStationSession';
 import { useTheme } from '../../theme';
 import { AppText } from '../../ui/AppText';
@@ -23,14 +23,14 @@ const RAIL_INSETS = { top: RAIL_PAD, bottom: RAIL_PAD, left: RAIL_PAD, right: RA
 
 export function DailyPanel() {
   const { session, snapshot } = useStationSession();
-  const lang = useLang();
   const theme = useTheme();
   const spec = useLayoutSpec('station');
   const consoleMode = spec.mode === 'console';
   const model = snapshot.panel;
 
   const [code, setCode] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  // The latest refusal. Only a refused code is announced on the panel; a re-label (a language change) drops it.
+  const refusal = snapshot.announcement;
   /** What a yes would do, while the question is open. */
   const [confirming, setConfirming] = useState<(() => void) | null>(null);
   const confirmingRef = useRef(confirming);
@@ -52,15 +52,14 @@ export function DailyPanel() {
     if (snapshot.arrival > 0 && titleRef.current) AccessibilityInfo.sendAccessibilityEvent(titleRef.current, 'focus');
   }, [snapshot.arrival]);
 
-  // A refusal was written in the previous language: drop it.
-  useEffect(() => setError(null), [lang]);
+  // iOS has no live regions: speak each refusal there.
+  useAnnounce(refusal?.n ?? null, refusal?.text ?? '');
 
   if (!model) return null;
 
   const submit = () => {
     if (confirming) return;
     const result = session.submitCode(code);
-    setError(result && 'error' in result ? result.error : null);
     if (result && 'confirm' in result) setConfirming(() => result.confirm);
   };
   const playToday = () => {
@@ -94,11 +93,14 @@ export function DailyPanel() {
           testID="station-daily-input"
         />
         <Button label={t('station.daily.codePlay')} onPress={submit} testID="station-daily-code" />
-        {error !== null ? (
-          <AppText style={[styles.text, { color: theme.text }]} accessibilityLiveRegion="polite" testID="station-daily-error">
-            {error}
-          </AppText>
-        ) : null}
+        {/* Always there, so a new text is a change Android speaks; a new `n` re-mounts it, so a repeat is read again. */}
+        <View accessibilityLiveRegion="polite" testID="station-daily-message">
+          {refusal ? (
+            <AppText key={refusal.n} style={[styles.text, { color: theme.text }]} testID="station-daily-error">
+              {refusal.text}
+            </AppText>
+          ) : null}
+        </View>
       </ScrollView>
     </View>
   );

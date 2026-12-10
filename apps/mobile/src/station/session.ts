@@ -242,6 +242,12 @@ export function createStationSession(deps: StationSessionDeps): StationSession {
     if (gen !== generation) return;
     slot = opened;
     slotToken = token;
+    // The campaign and the daily are saved apart: a warning, and the streak that silences the next, belong to one slot.
+    if (daily !== snap.daily) {
+      saveFailing = false;
+      readWarning = false;
+      if (snap.saveWarning !== null) set({ saveWarning: null });
+    }
     lastOrderAt = null;
     if (daily) {
       book = createDailyBook(opened.storage, content);
