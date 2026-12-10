@@ -37,7 +37,9 @@ const MAX_GROWTH = 150;
 // announcements, the unstaffed note, legend and hint, abandon with confirm, rail focus, the portrait rail CSS; es+en).
 // Then 22_570 (+221): the abandon question guarded against a double activation (arming delay, stacked buttons ordered
 // away from the spot that was activated). Now 22_540 (-30): the arming delay lives in the shared confirmInline.
-const STATION_BUDGET = 22_650;
+// Then 22_713 (+74): hull expansions cost credits and supplies (a second order string es+en, the content shape and
+// its validation). Set to the measured size.
+const STATION_BUDGET = 22_713;
 const ART_BUDGET = 60_000;
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const indexPath = join(dist, 'index.html');
