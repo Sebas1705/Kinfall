@@ -138,7 +138,7 @@ The cell's mark sits in a 5 dp band above the name, in the cell's top right corn
 | Measure | Size | Budget |
 |---|---|---|
 | Initial load | 38,436 | 38,440 |
-| Station chunk, lazy | 26,214 | 26,214 |
+| Station chunk, lazy | 26,231 | 26,231 |
 
 The S2 plan allowed the initial load to grow by 150 bytes over 0.4.0 (37,768). It grew by 530 with the Station entry, so the allowance is exceeded: the two Station taglines, the race-safe loader with its two strings and the new entry points pass it on their own. The final review accepted that and lowered the budget to 38,300. The shared guard of the inline confirmation against a double activation, used by every game, then added 138 bytes (668 over 0.4.0) and raised the budget to 38,440; `check-size.mjs` prints the growth and enforces only the budgets. `registerStrings` lives in its own module (`platform/registerStrings.ts`) so that it ships with the station chunk.
 
