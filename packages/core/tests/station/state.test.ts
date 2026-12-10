@@ -43,10 +43,17 @@ describe('createStation', () => {
     expect(found).toBe(true);
   });
 
-  it('daily uses the fixed deck and ignores unlocks', () => {
+  it('the daily deck is the same events in an order set by the seed', () => {
+    const decks = Array.from({ length: 20 }, (_, i) => createStation(`daily-2026-12-${i + 1}`, 'daily', C).deck);
+    for (const d of decks) expect([...d].sort()).toEqual([...C.scenarios.daily.deck!].sort());
+    expect(new Set(decks.map((d) => d.join())).size).toBeGreaterThanOrEqual(15);
+  });
+
+  it('daily uses the scenario events and ignores unlocks', () => {
     const a = createStation('d', 'daily', C, ['x', 'evt-derelict']);
     const b = createStation('d', 'daily', C);
-    expect(a.deck).toEqual(C.scenarios.daily.deck);
+    expect([...a.deck].sort()).toEqual([...C.scenarios.daily.deck!].sort());
+    expect(a.deck).toEqual(b.deck);
     expect(a.deck.length).toBe(12);
     expect(a.unlocks).toEqual([]);
     expect(a).toEqual(b);
