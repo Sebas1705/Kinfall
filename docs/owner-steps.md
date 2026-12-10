@@ -97,6 +97,7 @@ Tagging and distributing `v0.3.0` (versionName already `0.3.0` in `apps/mobile/a
 | Maestro flows | Maestro is not installed on the development machine; the three flows in `apps/mobile/.maestro` (`appId: es.sebas1705.kinfall`) were only checked against the docs and parsed as YAML. The steps of `smoke-station.yaml` were replayed by hand with `adb` on an emulator | Install [Maestro](https://docs.maestro.dev) and run them as in [Mobile tests](../apps/mobile/README.md#mobile-tests). Watch `scrollUntilVisible` on small screens, `enabled: true` against RN 0.88 accessibility state, and debug-build start time |
 | First CI run | The repository has no GitHub remote, so `.github/workflows/ci.yml` has never run (Firefox and WebKit determinism included), nor has `distribute-android.yml` | Create the remote, push, and read the first run. Actions are pinned by major tag (`actions/checkout@v4`, `setup-node@v4`, `setup-java@v4`, `upload-artifact@v4`, `gradle/actions/setup-gradle@v4`, `dopplerhq/cli-action@v3`); consider pinning them by commit SHA |
 | Android debug build in CI | The release build runs locally; the `android-debug` job (Linux, `x86_64` only) has not run | First CI run |
+| Station daily challenge on a device | Android screens were only run in Jest; the share sheet was never opened | On a phone: play a daily, share the card, type a code with the keyboard open ([QA note](superpowers/notes/2026-12-10-station-daily-qa.md)) |
 | iOS | No Mac; `ios.bundleIdentifier` is set but no iOS build was made | Separate plan |
 
 ## Decisions for the owner

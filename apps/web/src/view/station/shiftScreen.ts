@@ -127,7 +127,7 @@ export function renderShift(host: HTMLElement, model: ShiftModel, h: ShiftHandle
     el(
       'div',
       { class: 'screen-primary' },
-      el('h2', { class: 'screen-heading', 'data-screen-heading': true, tabindex: '-1' }, t('station.report.title', { n: model.shift })),
+      el('h2', { class: 'screen-heading', 'data-screen-heading': true, tabindex: '-1' }, model.daily ? `${t('station.report.title', { n: model.shift })} · ${model.daily.heading}` : t('station.report.title', { n: model.shift })),
       list,
       summaryBox,
       status,

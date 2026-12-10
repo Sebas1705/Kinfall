@@ -21,12 +21,13 @@ export interface StationSlotEvents {
   wrote(): void;
 }
 
-export async function openStationSlot(storage: AsyncStorageLike | null, on: StationSlotEvents): Promise<StationSlot> {
+/** `keys` are the entries read at opening: the campaign slot, or the daily slot and its attempt counter. */
+export async function openStationSlot(storage: AsyncStorageLike | null, on: StationSlotEvents, keys: string[] = [STATION_STORAGE_KEY]): Promise<StationSlot> {
   if (!storage) return { storage: null, whenIdle: () => Promise.resolve() };
 
-  let text: string | null;
+  let texts: (string | null)[];
   try {
-    text = await storage.getItem(STATION_STORAGE_KEY);
+    texts = await Promise.all(keys.map((key) => storage.getItem(key)));
   } catch (e) {
     const error = describe(e);
     const refuse = (): never => {
@@ -36,7 +37,9 @@ export async function openStationSlot(storage: AsyncStorageLike | null, on: Stat
   }
 
   const memory = new Map<string, string>();
-  if (text !== null) memory.set(STATION_STORAGE_KEY, text);
+  texts.forEach((text, i) => {
+    if (text !== null) memory.set(keys[i]!, text);
+  });
   let queue: Promise<void> = Promise.resolve();
 
   const enqueue = (task: () => Promise<void>, landed: () => void) => {

@@ -4,14 +4,17 @@
 import { STATION_REJECT_KEYS } from '../platform/strings.station';
 import { t } from '../platform/i18n';
 import type { StorageLike } from '../platform/runStorage';
+import { STATION_DAILY_KEY, type DailyBook } from '../platform/stationDaily';
 import { createStationStorage } from '../platform/stationStorage';
+import { dailySeed, seedDate } from '../station/daily';
 import { advance, endPlan as engineEndPlan } from '../station/game';
 import { applyOrder } from '../station/orders';
 import { createStation } from '../station/state';
 import type { StationState } from '../station/state';
 import type { StationContent } from '../station/types';
 import { buildShiftModel, buildStationEndModel, buildStationModel, globalActions, slotActions } from './station';
-import type { ShiftModel, SlotAction, StationEndModel, StationModel } from './station';
+import type { DailyTag, ShiftModel, SlotAction, StationEndModel, StationModel } from './station';
+import { resultCard } from './stationDaily';
 
 export interface StationUi {
   showStation(m: StationModel, opts: { focus: boolean }): void;
@@ -28,6 +31,11 @@ export interface StationControllerDeps {
   storage: StorageLike | null;
   ui: StationUi;
   newSeed: () => string;
+  /**
+   * Plays the daily challenge of `date` in the daily slot instead of the campaign. `start` resumes the slot when it
+   * holds that day and starts an attempt otherwise, or always with `fresh`; `newCampaign` is then "try again".
+   */
+  daily?: { date: string; book: DailyBook; fresh?: boolean };
 }
 
 export interface StationController {
@@ -52,8 +60,9 @@ export interface StationController {
 }
 
 export function createStationController(deps: StationControllerDeps): StationController {
-  const { content, ui, newSeed } = deps;
-  const store = createStationStorage(deps.storage, content);
+  const { content, ui, newSeed, daily } = deps;
+  const store = createStationStorage(deps.storage, content, daily ? STATION_DAILY_KEY : undefined);
+  const dailyTag = (): { daily?: DailyTag } => (daily ? { daily: { date: daily.date, heading: t('station.daily.heading', { date: daily.date }) } } : {});
   let state: StationState | null = null;
   // The resolved shift, kept in memory while its report is on screen. The slot already holds the next plan.
   let resolved: StationState | null = null;
@@ -61,11 +70,13 @@ export function createStationController(deps: StationControllerDeps): StationCon
   let selectedSlot: number | null = null;
 
   function showStation(focus: boolean): void {
-    if (state) ui.showStation(buildStationModel(state, content), { focus });
+    if (state) ui.showStation({ ...buildStationModel(state, content), ...dailyTag() }, { focus });
   }
 
   function showEnd(): void {
-    if (state && state.result !== null) ui.showEnd(buildStationEndModel(state, content));
+    if (!state || state.result === null) return;
+    const card = daily ? { card: resultCard(state, content, Math.max(1, daily.book.attempts(daily.date))) } : {};
+    ui.showEnd({ ...buildStationEndModel(state, content), ...dailyTag(), ...card });
   }
 
   /** Shows the screen for `state` as loaded or just created: the plan, or the end of a finished run. */
@@ -94,7 +105,8 @@ export function createStationController(deps: StationControllerDeps): StationCon
   }
 
   function begin(): void {
-    state = createStation(newSeed(), 'campaign', content);
+    if (daily) daily.book.recordStart(daily.date);
+    state = daily ? createStation(dailySeed(daily.date), 'daily', content) : createStation(newSeed(), 'campaign', content);
     selectedSlot = null;
     save();
     present(true);
@@ -102,7 +114,11 @@ export function createStationController(deps: StationControllerDeps): StationCon
 
   function start(): void {
     const loaded = store.load();
-    if (loaded.kind === 'ok') {
+    // A readable slot that is not the day asked for (or a request to start over) is replaced; a damaged one prompts first.
+    const replace = daily !== undefined && loaded.kind === 'ok' && (daily.fresh === true || seedDate(loaded.state.seed) !== daily.date);
+    if (replace) {
+      begin();
+    } else if (loaded.kind === 'ok') {
       state = loaded.state;
       selectedSlot = null;
       // A save normally holds a plan or the final state; a stray report is moved on to its next plan.
@@ -166,7 +182,7 @@ export function createStationController(deps: StationControllerDeps): StationCon
       selectedSlot = null;
       save();
       phase = 'shift';
-      ui.showShift(buildShiftModel(after, content));
+      ui.showShift({ ...buildShiftModel(after, content), ...dailyTag() });
     },
     continue() {
       if (phase !== 'shift' || !state) return;
@@ -179,7 +195,7 @@ export function createStationController(deps: StationControllerDeps): StationCon
     },
     refresh() {
       if (!state) return;
-      if (phase === 'shift' && resolved) ui.showShift(buildShiftModel(resolved, content));
+      if (phase === 'shift' && resolved) ui.showShift({ ...buildShiftModel(resolved, content), ...dailyTag() });
       else if (phase === 'end') showEnd();
       else showStation(false);
     },
