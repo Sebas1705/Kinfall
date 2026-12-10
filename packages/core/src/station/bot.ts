@@ -19,6 +19,8 @@ const RANDOM_ATTEMPTS = 24;
 
 /** Credits kept in hand for event responses. */
 const RESERVE = 15;
+/** Docking Bays worth having in a campaign: the bay is the only income, and a third one never pays back. */
+const BAYS = 2;
 
 const ROLES = ['engineer', 'botanist', 'medic', 'pilot'] as const;
 const RANDOM_KINDS = ['build', 'upgrade', 'repair', 'assign', 'mode', 'hull', 'recruit', 'respond'] as const;
@@ -299,6 +301,18 @@ function steadyCandidates(state: StationState, content: StationContent): Order[]
     if (free !== null && rate.power - content.modules.docking.powerUse[0]! >= 1) out.push({ type: 'build', slot: free, moduleId: 'docking' });
   }
 
+  // A second bay doubles the income. It needs a spare pair of hands, and the bot saves for it before other spending.
+  let savingForBay = false;
+  const bays = slotsOf(state, 'docking').length;
+  const busy = state.slots.reduce((n, m) => n + (m && STAFF_ORDER.includes(m.moduleId) ? content.modules[m.moduleId].crewNeeded : 0), 0);
+  if (state.mode === 'campaign' && bays >= 1 && bays < BAYS && remaining >= 12 && state.crew.length > busy) {
+    const free = freeSlot(state, content);
+    if (free !== null && rate.power - content.modules.docking.powerUse[0]! >= 1) {
+      out.push({ type: 'build', slot: free, moduleId: 'docking' });
+      savingForBay = credits < content.modules.docking.buildCost;
+    }
+  }
+
   // 2. Repairs: anything knocked out, and the critical modules once they are clearly hurt.
   if (res.supplies >= REPAIR_SUPPLIES + 2) {
     state.slots.forEach((m, slot) => {
@@ -361,7 +375,7 @@ function steadyCandidates(state: StationState, content: StationContent): Order[]
   const staffed = state.slots.reduce((n, m) => n + (m && STAFF_ORDER.includes(m.moduleId) ? content.modules[m.moduleId].crewNeeded : 0), 0);
   const forHull = state.tier < 3 ? 3 + state.tier + 1 : 0;
   const wantCrew = Math.min(crewCapacity(state, content), Math.max(staffed, forHull));
-  if (state.crew.length < wantCrew && rate.air >= 1 && (rate.supplies >= 1 || res.supplies >= 20) && credits >= RECRUIT_COST) {
+  if (!savingForBay && state.crew.length < wantCrew && rate.air >= 1 && (rate.supplies >= 1 || res.supplies >= 20) && credits >= RECRUIT_COST) {
     const role = state.crew.some((c) => c.role === 'medic') ? 'engineer' : 'medic';
     out.push({ type: 'recruit', role });
   }
@@ -371,7 +385,7 @@ function steadyCandidates(state: StationState, content: StationContent): Order[]
   const shiftFood = 6 * Math.floor((state.crew.length + 1) / 2);
   if (hull && credits >= hull.credits && res.supplies >= hull.supplies + shiftFood) out.push({ type: 'hull' });
   // The upgrades the hull asks for come before any other spending.
-  if (hull && levelTwoPlus(state) < state.tier + 1 && slotsOf(state, 'docking').length > 0) {
+  if (!savingForBay && hull && levelTwoPlus(state) < state.tier + 1 && slotsOf(state, 'docking').length > 0) {
     const up = hullUpgrade(state, content, rate);
     if (up) out.push(up);
   }

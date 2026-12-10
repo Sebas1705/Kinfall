@@ -76,6 +76,13 @@ describe('simulateStation', () => {
     }
   });
 
+  it('steady opens a second Docking Bay in most campaigns, since the bay is the only income', () => {
+    const two = seeds(50).filter(
+      (seed) => simulateStation(seed, 'campaign', STATION_CONTENT, 'steady').state.slots.filter((m) => m?.moduleId === 'docking').length >= 2,
+    );
+    expect(two.length).toBeGreaterThanOrEqual(35);
+  });
+
   it('steady reaches a strictly higher mean score than random, and random at least idle (50 seeds)', () => {
     for (const mode of MODES) {
       const idle = meanScore('idle', mode, 50);
@@ -122,6 +129,16 @@ describe('station balance', () => {
     expect(steady).toBeLessThanOrEqual(50);
     expect(rate('random', 'campaign')).toBeLessThanOrEqual(1);
     expect(rate('steady', 'daily')).toBeGreaterThanOrEqual(90);
+  }, 120_000);
+});
+
+describe('station balance: supplies', () => {
+  it('the supply half of the hull cost matters: halving it wins clearly more campaigns (200 seeds)', () => {
+    const cheapFood = structuredClone(STATION_CONTENT);
+    for (const cost of cheapFood.hullCost) cost.supplies = Math.floor(cost.supplies / 2);
+    const wins = (content: typeof STATION_CONTENT): number =>
+      seeds(200).filter((seed) => simulateStation(seed, 'campaign', content, 'steady').state.result === 'won').length / 2;
+    expect(wins(cheapFood) - wins(STATION_CONTENT)).toBeGreaterThanOrEqual(10);
   }, 120_000);
 });
 

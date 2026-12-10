@@ -196,7 +196,7 @@ export const STATION_CONTENT: StationContent = {
   tierSlots: [8, 14, 20],
   tierCrew: [6, 7, 8],
   hullCost: [
-    { credits: 20, supplies: 100 },
-    { credits: 40, supplies: 200 },
+    { credits: 20, supplies: 150 },
+    { credits: 40, supplies: 300 },
   ],
 };

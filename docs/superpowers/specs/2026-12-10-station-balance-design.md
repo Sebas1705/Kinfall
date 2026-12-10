@@ -30,7 +30,7 @@ The goal is a campaign that a competent player can win, where what the station p
 
 - `hullCost` becomes one `{ credits, supplies }` per expansion. Content validation requires positive integers and tier 3 dearer than tier 2 in both.
 - The `hull` order is refused, with a reason that names what is missing, unless both can be paid; it spends both. The order's label shows both costs, in English and Spanish, from the shared view-model, so web and Android need no screen change.
-- Starting numbers: 60 credits + 150 supplies, then 120 credits + 300 supplies. They are a starting point, not a decision. Measured result: 20 + 100, then 40 + 200.
+- Starting numbers: 60 credits + 150 supplies, then 120 credits + 300 supplies. They are a starting point, not a decision. Measured result: 20 + 150, then 40 + 300.
 - Levers allowed to reach the targets, in this order: the two hull costs; credits produced by the Docking Bay and Lab; credit costs of event responses and recruiting. Anything else (new rules, other resources) comes back to the owner.
 - The bot is part of the work: today it spends savings badly (halving the hull cost did not help it). It must plan for both costs and for the crew and upgrade requirements. It keeps using only public orders.
 - **An unstaffed module produces nothing** (owner, 2026-12-10). This replaces "runs at low output" in section 5 of the original design. The code already does this, with one documented exception: reactor power does not depend on crew.
