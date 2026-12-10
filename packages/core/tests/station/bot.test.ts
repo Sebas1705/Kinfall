@@ -55,6 +55,17 @@ describe('simulateStation', () => {
     expect(orders).toBeGreaterThan(20 * 5);
   });
 
+  it('steady reaches tier 3 when it can easily afford it (50 seeds)', () => {
+    const content = structuredClone(STATION_CONTENT);
+    content.hullCost = [
+      { credits: 10, supplies: 10 },
+      { credits: 20, supplies: 20 },
+    ];
+    for (const s of Object.values(content.scenarios)) s.startResources = { power: 50, air: 100, supplies: 300, credits: 250 };
+    const tier3 = seeds(50).filter((seed) => simulateStation(seed, 'campaign', content, 'steady').state.tier === 3);
+    expect(tier3.length).toBeGreaterThanOrEqual(45);
+  });
+
   it('steady reaches a strictly higher mean score than random, and random at least idle (50 seeds)', () => {
     for (const mode of MODES) {
       const idle = meanScore('idle', mode, 50);

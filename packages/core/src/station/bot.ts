@@ -180,11 +180,14 @@ function chooseResponse(state: StationState, content: StationContent, rate: Rate
   const id = state.pendingResponse;
   const pick = responseFor(state, content, rate);
   if (id === null || pick === null || state.tier >= 3) return pick;
-  // While saving for the next hull, only cheap or essential responses are worth spending credits on.
-  const cost = content.events[id]?.responses.find((r) => r.id === pick)?.costCredits ?? 0;
+  // While saving for the next hull, credits only go to what keeps the station alive; otherwise a free answer is taken.
+  const responses = content.events[id]?.responses ?? [];
+  const cost = responses.find((r) => r.id === pick)?.costCredits ?? 0;
   const essential = id === 'reactorFault' || id === 'airLeak';
+  const cheapCrew = pick === 'welcome' && state.crew.length < 3 + state.tier + 1;
   const rich = state.resources.credits - cost >= content.hullCost[state.tier - 1]!.credits + RESERVE;
-  return cost <= 10 || essential || rich ? pick : null;
+  if (cost === 0 || essential || cheapCrew || rich) return pick;
+  return responses.find((r) => r.id !== 'ignore' && r.costCredits === 0)?.id ?? null;
 }
 
 function responseFor(state: StationState, content: StationContent, rate: Rates): string | null {
@@ -236,16 +239,23 @@ function responseFor(state: StationState, content: StationContent, rate: Rates):
   }
 }
 
-/** Cheapest upgrade that adds a level-2 module (prefers modules the station already depends on). */
-function cheapestUpgrade(state: StationState, content: StationContent): Order | null {
+/**
+ * The upgrade that adds the next level-2 module for the hull: the Docking Bay first (it also raises income), then the
+ * cheapest one the power budget can carry.
+ */
+function hullUpgrade(state: StationState, content: StationContent, rate: Rates): Order | null {
   let best: { slot: number; cost: number } | null = null;
-  state.slots.forEach((m, slot) => {
-    if (!m || m.level !== 1) return;
-    const cost = content.modules[m.moduleId].upgradeCost[0]!;
+  for (let slot = 0; slot < state.slots.length; slot++) {
+    const m = state.slots[slot];
+    if (!m || m.level !== 1 || m.health <= 0) continue;
+    const def = content.modules[m.moduleId];
+    const use = (def.powerUse[1] ?? 0) - (def.powerUse[0] ?? 0);
+    if (use > 0 && rate.power - use < 1) continue;
+    const cost = def.upgradeCost[0]!;
+    if (m.moduleId === 'docking') return { type: 'upgrade', slot };
     if (best === null || cost < best.cost) best = { slot, cost };
-  });
-  const b = best as { slot: number; cost: number } | null;
-  return b ? { type: 'upgrade', slot: b.slot } : null;
+  }
+  return best ? { type: 'upgrade', slot: best.slot } : null;
 }
 
 /** Orders to try, in priority order; the first one the game accepts is played. */
@@ -338,22 +348,23 @@ function steadyCandidates(state: StationState, content: StationContent): Order[]
   const response = chooseResponse(state, content, rate);
   if (response !== null) out.push({ type: 'respond', responseId: response });
 
-  // 5. Crew: keep a spare pair of hands, and enough crew for the next hull.
+  // 5. Crew: staff the modules, and enough crew for the next hull.
   const staffed = state.slots.reduce((n, m) => n + (m ? content.modules[m.moduleId].crewNeeded : 0), 0);
-  const hullCost = state.tier < 3 ? content.hullCost[state.tier - 1]!.credits : 0;
-  const saving = state.tier < 3 && credits * 4 >= hullCost * 3;
-  const wantCrew = Math.min(crewCapacity(state, content), Math.max(staffed + 1, saving ? 4 + state.tier : 0));
-  if (state.crew.length < wantCrew && rate.air >= 1 && (rate.supplies >= 1 || res.supplies >= 20) && credits >= RECRUIT_COST + RESERVE) {
+  const forHull = state.tier < 3 ? 3 + state.tier + 1 : 0;
+  const wantCrew = Math.min(crewCapacity(state, content), Math.max(staffed, forHull));
+  if (state.crew.length < wantCrew && rate.air >= 1 && (rate.supplies >= 1 || res.supplies >= 20) && credits >= RECRUIT_COST) {
     const role = state.crew.some((c) => c.role === 'medic') ? 'engineer' : 'medic';
     out.push({ type: 'recruit', role });
   }
 
-  // 6. A bigger hull is worth its price as soon as it is allowed and affordable.
-  if (state.tier < 3 && credits >= hullCost + RESERVE) out.push({ type: 'hull' });
-  // Upgrade towards the hull requirement while saving for it.
-  if (saving && levelTwoPlus(state) < state.tier + 1) {
-    const up = cheapestUpgrade(state, content);
-    if (up && credits >= hullCost) out.push(up);
+  // 6. A bigger hull as soon as it is allowed and affordable, keeping one shift of food in the stores.
+  const hull = state.tier < 3 ? content.hullCost[state.tier - 1]! : null;
+  const shiftFood = 6 * Math.floor((state.crew.length + 1) / 2);
+  if (hull && credits >= hull.credits && res.supplies >= hull.supplies + shiftFood) out.push({ type: 'hull' });
+  // The upgrades the hull asks for come before any other spending.
+  if (hull && levelTwoPlus(state) < state.tier + 1 && slotsOf(state, 'docking').length > 0) {
+    const up = hullUpgrade(state, content, rate);
+    if (up) out.push(up);
   }
 
   // 7. Earn credits: only investments that pay back before the scenario ends.
