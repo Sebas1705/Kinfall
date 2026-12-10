@@ -129,7 +129,10 @@ function apply(s: StationState, order: Record<string, unknown>, content: Station
       const target = s.tier + 1;
       if (levelTwoPlus(s) < target) fail('needs more upgraded modules');
       if (s.crew.length < 3 + target) fail('needs more crew');
-      spend(s, content.hullCost[s.tier - 1]!);
+      const cost = content.hullCost[s.tier - 1]!;
+      spend(s, cost.credits);
+      if (s.resources.supplies < cost.supplies) fail('not enough supplies');
+      s.resources.supplies -= cost.supplies;
       s.tier = target as 2 | 3;
       return;
     }

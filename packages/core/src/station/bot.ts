@@ -183,7 +183,7 @@ function chooseResponse(state: StationState, content: StationContent, rate: Rate
   // While saving for the next hull, only cheap or essential responses are worth spending credits on.
   const cost = content.events[id]?.responses.find((r) => r.id === pick)?.costCredits ?? 0;
   const essential = id === 'reactorFault' || id === 'airLeak';
-  const rich = state.resources.credits - cost >= content.hullCost[state.tier - 1]! + RESERVE;
+  const rich = state.resources.credits - cost >= content.hullCost[state.tier - 1]!.credits + RESERVE;
   return cost <= 10 || essential || rich ? pick : null;
 }
 
@@ -340,7 +340,7 @@ function steadyCandidates(state: StationState, content: StationContent): Order[]
 
   // 5. Crew: keep a spare pair of hands, and enough crew for the next hull.
   const staffed = state.slots.reduce((n, m) => n + (m ? content.modules[m.moduleId].crewNeeded : 0), 0);
-  const hullCost = state.tier < 3 ? content.hullCost[state.tier - 1]! : 0;
+  const hullCost = state.tier < 3 ? content.hullCost[state.tier - 1]!.credits : 0;
   const saving = state.tier < 3 && credits * 4 >= hullCost * 3;
   const wantCrew = Math.min(crewCapacity(state, content), Math.max(staffed + 1, saving ? 4 + state.tier : 0));
   if (state.crew.length < wantCrew && rate.air >= 1 && (rate.supplies >= 1 || res.supplies >= 20) && credits >= RECRUIT_COST + RESERVE) {

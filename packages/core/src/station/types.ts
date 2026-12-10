@@ -60,12 +60,18 @@ export interface ScenarioDef {
   deck: string[] | null;
 }
 
+/** What one hull expansion costs; both are paid together. */
+export interface HullCost {
+  credits: number;
+  supplies: number;
+}
+
 export interface StationContent {
   modules: Record<ModuleId, ModuleDef>;
   events: Record<string, EventDef>;
   scenarios: { campaign: ScenarioDef; daily: ScenarioDef };
   tierSlots: [8, 14, 20];
   tierCrew: [6, 7, 8];
-  /** Credits to buy Tier 2 and Tier 3. */
-  hullCost: [number, number];
+  /** The price of Tier 2 and of Tier 3. */
+  hullCost: [HullCost, HullCost];
 }

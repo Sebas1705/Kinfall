@@ -1,3 +1,4 @@
+import { RESOURCE_CAP } from './resolve';
 import type { StationContent } from './types';
 
 type Obj = Record<string, unknown>;
@@ -53,11 +54,12 @@ export function validateStationContent(c: StationContent): string[] {
 
   if (list(root.tierSlots).join(',') !== '8,14,20') errs.push('tierSlots must be [8, 14, 20]');
   if (list(root.tierCrew).join(',') !== '6,7,8') errs.push('tierCrew must be [6, 7, 8]');
-  const hull = list(root.hullCost);
-  if (hull.length !== 2 || !hull.every((h) => isInt(h) && num(h) > 0)) {
-    errs.push('hullCost must be two positive integers');
-  } else if (num(hull[1]) <= num(hull[0])) {
-    errs.push('hullCost[1] (Tier 3) must be greater than hullCost[0] (Tier 2)');
+  const hull = list(root.hullCost).map(obj);
+  const payable = (n: unknown): boolean => isInt(n) && num(n) > 0 && num(n) <= RESOURCE_CAP;
+  if (hull.length !== 2 || !hull.every((h) => payable(h.credits) && payable(h.supplies))) {
+    errs.push(`hullCost must be two { credits, supplies } pairs of integers from 1 to ${RESOURCE_CAP}`);
+  } else if (num(hull[1]!.credits) <= num(hull[0]!.credits) || num(hull[1]!.supplies) <= num(hull[0]!.supplies)) {
+    errs.push('hullCost[1] (Tier 3) must be greater than hullCost[0] (Tier 2) in credits and supplies');
   }
 
   const modules = obj(root.modules);

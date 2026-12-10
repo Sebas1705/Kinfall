@@ -214,7 +214,8 @@ const withCost = (label: string, credits: number): string => `${label} (${t('sta
 export function globalActions(state: StationState, content: StationContent): SlotAction[] {
   const out: SlotAction[] = [];
   if (state.tier < 3) {
-    out.push(action(state, content, { type: 'hull' }, withCost(t('station.order.hull'), content.hullCost[state.tier - 1]!)));
+    const label = `${t('station.order.hull')} (${t('station.order.hullCost', { ...content.hullCost[state.tier - 1]! })})`;
+    out.push(action(state, content, { type: 'hull' }, label));
   }
   for (const role of CREW_ROLES) {
     out.push(action(state, content, { type: 'recruit', role }, withCost(`${t('station.order.recruit')} ${roleName(role)}`, RECRUIT_COST)));
