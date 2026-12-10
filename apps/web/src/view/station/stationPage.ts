@@ -77,8 +77,11 @@ export async function startStationPage(host: StationHost): Promise<StationHandle
   const boxText = box?.querySelector('p');
   const dismiss = box?.querySelector('button');
   let warnReason: string | null = null;
+  /** The campaign's warning while it is the player's to see: a visit to the daily hides it, coming back restores it. */
+  let campaignWarning: string | null = null;
   dismiss?.addEventListener('click', () => {
     warnReason = null;
+    if (place === 'campaign') campaignWarning = null;
     if (box) box.hidden = true;
   });
   const renderWarning = () => {
@@ -89,6 +92,7 @@ export async function startStationPage(host: StationHost): Promise<StationHandle
   };
   const warn = (reason: string) => {
     warnReason = reason;
+    if (place === 'campaign') campaignWarning = reason;
     renderWarning();
   };
 
@@ -244,6 +248,9 @@ export async function startStationPage(host: StationHost): Promise<StationHandle
     place = 'campaign';
     controller = campaign;
     campaign.refresh();
+    // The controller warns once per streak of failed saves, so it will not say this again.
+    warnReason = campaignWarning;
+    renderWarning();
     document.querySelector<HTMLElement>('#screen-station:not([hidden]) [data-screen-heading], #screen-end:not([hidden]) [data-screen-heading]')?.focus();
   }
 

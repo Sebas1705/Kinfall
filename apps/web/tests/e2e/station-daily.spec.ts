@@ -139,6 +139,24 @@ test('daily: a damaged daily save is reported, and leaving keeps it and the camp
   expect(await stored(page, DAILY_KEY)).toBe('junk');
 });
 
+test('daily: the campaign keeps its "not saved" warning after a visit to the panel', async ({ page }, info) => {
+  test.skip(info.project.name !== 'chromium', 'one project is enough for the flow');
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new Error('quota');
+    };
+  });
+  await open(page);
+  const warning = page.locator('#save-warning .save-warning');
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText('Could not save your station');
+  await openPanel(page);
+  await expect(warning).toBeHidden();
+  await action(page, 'daily-back').click();
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText('Could not save your station');
+});
+
 for (const lang of ['en', 'es'] as const) {
   test(`daily panel and end screen ${lang}: no accessibility violations`, async ({ page }) => {
     test.setTimeout(90_000);
