@@ -369,3 +369,15 @@ describe('createStationController', () => {
     expect(calls.station).toHaveLength(n);
   });
 });
+
+describe('hull order label', () => {
+  it('shows both costs in each language', () => {
+    const label = () => globalActions(createStation('s1', 'campaign', C), C).find((a) => a.order.type === 'hull')!.label;
+    const { credits, supplies } = C.hullCost[0];
+    setLang('en');
+    expect(label()).toBe(`Expand the hull (${credits} cr, ${supplies} crates)`);
+    setLang('es');
+    expect(label()).toBe(`Ampliar el casco (${credits} cr, ${supplies} cajas)`);
+    setLang('en');
+  });
+});

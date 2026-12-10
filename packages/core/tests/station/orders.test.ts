@@ -187,13 +187,15 @@ describe('hull', () => {
     s.slots[1]!.level = 2;
     s.crew.push({ id: 'c4', role: 'pilot', morale: 70, slot: null }, { id: 'c5', role: 'pilot', morale: 70, slot: null });
     s.nextCrewId = 6;
+    s.resources.supplies = 999;
     return s;
   };
   it('raises tier 1 to 2 for hullCost[0] and 1 order', () => {
     const r = applyOrder(ready(), { type: 'hull' }, C);
     expect(r.ok).toBe(true);
     expect(r.state.tier).toBe(2);
-    expect(r.state.resources.credits).toBe(1000 - C.hullCost[0]);
+    expect(r.state.resources.credits).toBe(1000 - C.hullCost[0].credits);
+    expect(r.state.resources.supplies).toBe(999 - C.hullCost[0].supplies);
     expect(r.state.orders).toBe(3);
     expect(validateSound(r.state)).toBeNull();
   });
@@ -205,8 +207,29 @@ describe('hull', () => {
     b.crew = b.crew.slice(0, 4);
     rejected(b, { type: 'hull' });
     const c = ready();
-    c.resources.credits = C.hullCost[0] - 1;
+    c.resources.credits = C.hullCost[0].credits - 1;
     rejected(c, { type: 'hull' });
+  });
+  it('refuses when either resource is short, naming it, and spends nothing', () => {
+    for (const [credits, supplies, error] of [
+      [C.hullCost[0].credits - 1, 999, 'not enough credits'],
+      [999, C.hullCost[0].supplies - 1, 'not enough supplies'],
+      [0, 0, 'not enough credits'],
+    ] as const) {
+      const s = ready();
+      s.resources.credits = credits;
+      s.resources.supplies = supplies;
+      const r = applyOrder(s, { type: 'hull' }, C);
+      expect([r.ok, r.error]).toEqual([false, error]);
+      expect(r.state.resources).toEqual(s.resources);
+    }
+  });
+  it('accepts exactly the required amounts', () => {
+    const s = ready();
+    s.resources.credits = C.hullCost[0].credits;
+    s.resources.supplies = C.hullCost[0].supplies;
+    const r = applyOrder(s, { type: 'hull' }, C);
+    expect([r.ok, r.state.resources.credits, r.state.resources.supplies]).toEqual([true, 0, 0]);
   });
   it('tier 3 needs 3 level-2 modules and 6 crew, tier 3 is the max', () => {
     let s = applyOrder(ready(), { type: 'hull' }, C).state;
@@ -218,7 +241,8 @@ describe('hull', () => {
     const r = applyOrder(s, { type: 'hull' }, C);
     expect(r.ok).toBe(true);
     expect(r.state.tier).toBe(3);
-    expect(r.state.resources.credits).toBe(s.resources.credits - C.hullCost[1]);
+    expect(r.state.resources.credits).toBe(s.resources.credits - C.hullCost[1].credits);
+    expect(r.state.resources.supplies).toBe(s.resources.supplies - C.hullCost[1].supplies);
     s = r.state;
     s.orders = 4;
     rejected(s, { type: 'hull' });

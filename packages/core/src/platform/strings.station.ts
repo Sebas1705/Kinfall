@@ -118,6 +118,7 @@ export const stationEn = {
   'station.order.endPlan': 'End shift',
   'station.order.endPlanBlocked': 'The shift cannot be ended right now.',
   'station.order.cost': '{cost} cr',
+  'station.order.hullCost': '{credits} cr, {supplies} crates',
 
   'station.reject.notPlanPhase': 'Orders can only be given while planning.',
   'station.reject.noOrders': 'No orders left this shift.',
@@ -355,6 +356,7 @@ export const stationEs: Record<StationStringKey, string> = {
   'station.order.endPlan': 'Terminar turno',
   'station.order.endPlanBlocked': 'El turno no se puede terminar ahora.',
   'station.order.cost': '{cost} cr',
+  'station.order.hullCost': '{credits} cr, {supplies} cajas',
 
   'station.reject.notPlanPhase': 'Solo se pueden dar órdenes mientras se planifica.',
   'station.reject.noOrders': 'No quedan órdenes este turno.',
