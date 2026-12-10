@@ -10,7 +10,7 @@ import * as Localization from 'expo-localization';
 import { AccessibilityInfo } from 'react-native';
 
 import { AppShell } from '../App';
-import { flush, mockAnimations } from '../test-support/battleFixtures';
+import { flush, mockAnimations, turnPlaying } from '../test-support/battleFixtures';
 import { makeSession, memoryStorage, RUN_KEY, STARTER } from '../test-support/runFixtures';
 import { answerLater } from '../test-utils/answerLater';
 
@@ -20,9 +20,9 @@ const SMOKE_SEED = 'SMOKE002';
 type Node = ReturnType<typeof screen.getByTestId>;
 const enabled = (n: Node) => !n.props.accessibilityState?.disabled;
 
-/** Lets a battle turn play out: fake time in steps until the choices are no longer busy. */
+/** Lets a battle turn play out: fake time in steps until the choices are enabled again. */
 async function settleTurn() {
-  for (let i = 0; i < 100 && screen.queryByTestId('battle-choices')?.props.accessibilityState?.busy; i++) {
+  for (let i = 0; i < 100 && turnPlaying(); i++) {
     await act(async () => {
       jest.advanceTimersByTime(100);
     });

@@ -1,7 +1,7 @@
 // Test helpers for the battle screen: deterministic Animated, a session standing in a battle, and a
 // microtask flush that lets a turn's play settle.
 import { jest } from '@jest/globals';
-import { act } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
 import type { RunState } from '@kinfall/core/sim/run/types';
 import type { BattleState } from '@kinfall/core/sim/state';
 import { Animated } from 'react-native';
@@ -38,6 +38,12 @@ export async function flush(times = 30): Promise<void> {
   await act(async () => {
     for (let i = 0; i < times; i++) await Promise.resolve();
   });
+}
+
+/** A turn is playing while every choice of the battle screen is disabled. */
+export function turnPlaying(): boolean {
+  const choices = screen.queryAllByTestId('battle-choice');
+  return choices.length > 0 && choices.every((c) => c.props.accessibilityState?.disabled);
 }
 
 export function battleOf(run: RunState | null): BattleState {
