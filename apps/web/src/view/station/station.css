@@ -229,6 +229,17 @@
   padding-top: 0.45rem;
 }
 
+/* The console fit does not depend on the platform's face. No system-ui here: on Linux it picks DejaVu Sans, much wider,
+   and large text no longer fitted. Every other face is then brought to the x-height of Segoe UI (no change there),
+   which narrows the wider ones (Arial, Liberation Sans, Roboto). */
+.app[data-mode='console'] :is(#screen-station, #screen-shift) {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Liberation Sans', Arial, sans-serif;
+}
+
+.app[data-mode='console'] :is(#screen-station, #screen-shift) .screen-primary {
+  font-size-adjust: 0.5;
+}
+
 /* ---- compact console ----
    A console primary region that is small in text-sized terms (container queries in rem: a phone at any text size, a
    short or narrow window) drops what the cell's name and the details sheet repeat: level, health, crew, the module's
