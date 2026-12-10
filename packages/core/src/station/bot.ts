@@ -23,8 +23,11 @@ const RESERVE = 15;
 const ROLES = ['engineer', 'botanist', 'medic', 'pilot'] as const;
 const RANDOM_KINDS = ['build', 'upgrade', 'repair', 'assign', 'mode', 'hull', 'recruit', 'respond'] as const;
 
-/** Modules the station cannot do without, most important first; they get crew before anything else. */
-const STAFF_ORDER: ModuleId[] = ['reactor', 'lifeSupport', 'greenhouse', 'docking', 'lab', 'workshop'];
+/**
+ * Modules whose output depends on crew, most important first; they get crew before anything else. The reactor is not
+ * here: its power does not depend on crew.
+ */
+const STAFF_ORDER: ModuleId[] = ['lifeSupport', 'greenhouse', 'docking', 'lab', 'workshop'];
 const CRITICAL: ModuleId[] = ['reactor', 'lifeSupport', 'greenhouse'];
 
 function sortedModuleIds(content: StationContent): ModuleId[] {
@@ -290,6 +293,12 @@ function steadyCandidates(state: StationState, content: StationContent): Order[]
     }
   }
 
+  // The Docking Bay is the only way to earn credits and to recruit, so it comes before any other spending.
+  if (state.mode === 'campaign' && remaining > 6 && slotsOf(state, 'docking').length === 0) {
+    const free = freeSlot(state, content);
+    if (free !== null && rate.power - content.modules.docking.powerUse[0]! >= 1) out.push({ type: 'build', slot: free, moduleId: 'docking' });
+  }
+
   // 2. Repairs: anything knocked out, and the critical modules once they are clearly hurt.
   if (res.supplies >= REPAIR_SUPPLIES + 2) {
     state.slots.forEach((m, slot) => {
@@ -349,7 +358,7 @@ function steadyCandidates(state: StationState, content: StationContent): Order[]
   if (response !== null) out.push({ type: 'respond', responseId: response });
 
   // 5. Crew: staff the modules, and enough crew for the next hull.
-  const staffed = state.slots.reduce((n, m) => n + (m ? content.modules[m.moduleId].crewNeeded : 0), 0);
+  const staffed = state.slots.reduce((n, m) => n + (m && STAFF_ORDER.includes(m.moduleId) ? content.modules[m.moduleId].crewNeeded : 0), 0);
   const forHull = state.tier < 3 ? 3 + state.tier + 1 : 0;
   const wantCrew = Math.min(crewCapacity(state, content), Math.max(staffed, forHull));
   if (state.crew.length < wantCrew && rate.air >= 1 && (rate.supplies >= 1 || res.supplies >= 20) && credits >= RECRUIT_COST) {
@@ -393,14 +402,6 @@ function steadyCandidates(state: StationState, content: StationContent): Order[]
       if (rate.power - use >= 1 && cost + RESERVE <= credits && gainPerShift * remaining >= cost) {
         growth.push({ order: { type: 'upgrade', slot }, cost, gain: gainPerShift });
       }
-    }
-  }
-  // Without a bay there is no way to recruit; build it even when the payback is slow.
-  if (slotsOf(state, 'docking').length === 0 && state.mode === 'campaign' && remaining > 6) {
-    const free = freeSlot(state, content);
-    const def = content.modules.docking;
-    if (free !== null && rate.power - def.powerUse[0]! >= 1 && def.buildCost + RESERVE <= credits) {
-      growth.push({ order: { type: 'build', slot: free, moduleId: 'docking' }, cost: def.buildCost, gain: 1 });
     }
   }
   out.push(...bestOptions(growth));

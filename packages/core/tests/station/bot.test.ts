@@ -66,6 +66,16 @@ describe('simulateStation', () => {
     expect(tier3.length).toBeGreaterThanOrEqual(45);
   });
 
+  it('steady puts nobody on the reactor, whose power does not depend on crew, and soon opens a Docking Bay', () => {
+    for (const seed of seeds(50)) {
+      const { state, actions } = simulateStation(seed, 'campaign', STATION_CONTENT, 'steady');
+      const reactors = state.slots.flatMap((m, slot) => (m?.moduleId === 'reactor' ? [slot] : []));
+      expect(state.crew.filter((c) => c.slot !== null && reactors.includes(c.slot)), seed).toEqual([]);
+      const firstShift = actions.slice(0, actions.findIndex((a) => a.type === 'endPlan'));
+      expect(firstShift.some((a) => a.type === 'order' && a.order.type === 'build' && a.order.moduleId === 'docking'), seed).toBe(true);
+    }
+  });
+
   it('steady reaches a strictly higher mean score than random, and random at least idle (50 seeds)', () => {
     for (const mode of MODES) {
       const idle = meanScore('idle', mode, 50);
@@ -101,6 +111,18 @@ describe('simulateStation', () => {
     expect(dailySome.state.deck).toEqual(dailyNone.state.deck);
     expect(hashStation(dailySome.state)).toBe(hashStation(dailyNone.state));
   });
+});
+
+describe('station balance', () => {
+  it('the campaign is winnable, not by chance, and the daily stays survivable (500 seeds)', () => {
+    const rate = (policy: BotPolicy, mode: 'campaign' | 'daily'): number =>
+      seeds(500).filter((seed) => simulateStation(seed, mode, STATION_CONTENT, policy).state.result === 'won').length / 5;
+    const steady = rate('steady', 'campaign');
+    expect(steady).toBeGreaterThanOrEqual(30);
+    expect(steady).toBeLessThanOrEqual(50);
+    expect(rate('random', 'campaign')).toBeLessThanOrEqual(1);
+    expect(rate('steady', 'daily')).toBeGreaterThanOrEqual(90);
+  }, 120_000);
 });
 
 describe('replayStation', () => {

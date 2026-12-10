@@ -20,7 +20,7 @@ Rules worth knowing:
 - A module that needs crew produces in proportion to the crew assigned to it, so with nobody assigned it produces nothing. Reactor power does not depend on crew. The [design spec](superpowers/specs/2026-11-29-station-simulator-design.md) says an unassigned module runs at low output; S1 gives it none. **Ruling:** S2 keeps the S1 rule and only says so on screen (the slot's name and details read "no crew: not producing", and the first plan of a campaign hints at assigning crew); whether the rule changes is the owner's decision in S4.
 - When power is short, the least important modules switch off first. A module at 0 health stays offline until repaired (2 supplies).
 - Of the crew roles, only the medic has a rule of its own in this version (an illness has no effect while one is aboard). The workshop module has no effect yet.
-- The hull has three tiers: 8, 14 and 20 unlocked slots, and room for 6, 7 and 8 crew. Expanding it costs credits (120, then 240) and needs upgraded modules and enough crew.
+- The hull has three tiers: 8, 14 and 20 unlocked slots, and room for 6, 7 and 8 crew. Expanding it costs credits and supplies (20 cr and 100 crates, then 40 cr and 200 crates) and needs upgraded modules and enough crew.
 - The laboratory and the shield need an unlock, and so does the derelict ship event. A web campaign starts with no unlocks.
 - The campaign is **lost** when no crew are left, when air is 0 at the end of two shifts in a row, or when shift 30 ends below tier 3. It is **won** by finishing shift 30 at tier 3.
 - Score: shifts survived x 100, crew alive x 50, hull tier x 200, credits / 10. The end screen shows each term.
@@ -28,7 +28,14 @@ Rules worth knowing:
 
 ### Balance
 
-The campaign is not winnable by the repository's steady bot: over 500 seeds (`npm run bots:station`, 2026-12-03) it survived all 30 shifts but won 0%. Phase S4 retunes the numbers. Core changes there move `packages/core/tests/golden/station.golden.json` (`npm run golden:station`; review the diff).
+Measured over 500 seeds (`npm run bots:station`, 2026-12-10), with no unlocks:
+
+| Policy | Campaign wins | Daily wins |
+|---|---|---|
+| `steady` bot | 42.8% | 100% |
+| `random` | 0% | 11.2% |
+
+The targets (`steady` wins 30 to 50% of campaigns, `random` at most 1%, `steady` survives the daily in 90% or more) are held by a test in `packages/core/tests/station/bot.test.ts`. Supplies are what usually decides a campaign: the second expansion asks for 200 crates. See the [balance design](superpowers/specs/2026-12-10-station-balance-design.md). Changes to numbers or rules move `packages/core/tests/golden/station.golden.json` (`npm run golden:station`; review the diff).
 
 ### Not offered yet
 
