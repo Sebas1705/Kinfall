@@ -11,11 +11,14 @@
 // text; the screen builds the sentence); a later good write hides it. An unreadable slot is played in
 // memory with a warning and is never written; the next open reads it again. A corrupt save is left in
 // place: only discardSave (the confirmed discard of the corrupt view) removes it.
+import { buildDailyPanel, codeErrorText, codeIntent, type DailyPanelModel } from '@kinfall/core/models/stationDaily';
 import type { ShiftModel, SlotAction, StationEndModel, StationModel } from '@kinfall/core/models/station';
 import { createStationController, type StationController, type StationUi } from '@kinfall/core/models/stationController';
 import type { AsyncStorageLike } from '@kinfall/core/platform/asyncRunStorage';
 import { registerStrings } from '@kinfall/core/platform/registerStrings';
+import { createDailyBook, STATION_ATTEMPTS_KEY, STATION_DAILY_KEY, type DailyBook } from '@kinfall/core/platform/stationDaily';
 import { stationEn, stationEs } from '@kinfall/core/platform/strings.station';
+import { parseShareCode, utcDate } from '@kinfall/core/station/daily';
 import type { StationContent } from '@kinfall/core/station/types';
 
 import { openStationSlot, type StationSlot } from './slot';
@@ -29,10 +32,14 @@ registerStrings(stationEn, stationEs);
  */
 export const ORDER_GUARD_MS = 400;
 
-export type StationView = 'loading' | 'station' | 'shift' | 'end' | 'corrupt';
+export type StationView = 'loading' | 'station' | 'shift' | 'end' | 'corrupt' | 'panel';
 
 export interface StationSnapshot {
   view: StationView;
+  /** True on the daily challenge's screens (its panel, plan, report, end or damaged save). */
+  daily: boolean;
+  /** The daily panel, on the 'panel' view only. */
+  panel: DailyPanelModel | null;
   station: StationModel | null;
   shift: ShiftModel | null;
   end: StationEndModel | null;
@@ -53,6 +60,14 @@ export interface StationSession {
   subscribe(listener: () => void): () => void;
   /** Waits for pending writes, re-reads the slot, starts the controller (resume, new campaign or corrupt). */
   open(): Promise<void>;
+  /** Opens the daily slot and shows the panel; `open` goes back to the campaign. */
+  openDailyPanel(): Promise<void>;
+  /** From the panel: plays `date`, resuming its attempt unless `fresh`. */
+  playDaily(date: string, fresh: boolean): void;
+  /** From the panel. */
+  submitCode(text: string): CodeResult;
+  /** The current UTC date, by the session's clock. */
+  today(): string;
   select(slot: number | null): void;
   act(action: SlotAction): void;
   endPlan(): void;
@@ -70,6 +85,9 @@ export interface StationSession {
   whenIdle(): Promise<void>;
 }
 
+/** What became of a typed code: refused (why), waiting for a confirmation, or taken. */
+export type CodeResult = { error: string } | { confirm: () => void } | null;
+
 export interface StationSessionDeps {
   content: StationContent;
   storage: AsyncStorageLike | null;
@@ -80,6 +98,8 @@ export interface StationSessionDeps {
 
 const EMPTY: StationSnapshot = {
   view: 'loading',
+  daily: false,
+  panel: null,
   station: null,
   shift: null,
   end: null,
@@ -99,6 +119,8 @@ export function createStationSession(deps: StationSessionDeps): StationSession {
   /** The controller of the latest open, null while an open is in progress. */
   let controller: StationController | null = null;
   let slot: StationSlot | null = null;
+  /** The daily book over the installed slot, when that slot is the daily one. */
+  let book: DailyBook | null = null;
   /** Identifies the installed slot: callbacks of any other slot are ignored. */
   let slotToken: object | null = null;
   /** Bumped by every open: an open that is no longer the latest installs nothing. */
@@ -193,30 +215,46 @@ export function createStationSession(deps: StationSessionDeps): StationSession {
   /** The controller when the current view lets `views` drive it. */
   const live = (...views: StationView[]): StationController | null => (controller && views.includes(snap.view) ? controller : null);
 
-  async function doOpen(): Promise<void> {
+  async function doOpen(daily: boolean): Promise<void> {
     const gen = ++generation;
     controller = null;
+    book = null;
     if (snap.view !== 'loading' || snap.announcement !== null) {
-      set({ view: 'loading', station: null, shift: null, end: null, selected: null, actions: [], announcement: null });
+      set({ view: 'loading', panel: null, station: null, shift: null, end: null, selected: null, actions: [], announcement: null });
     }
     // Never read the slot under writes of the previous controller that have not landed yet.
     const previous = slot;
     if (previous) await previous.whenIdle();
     if (gen !== generation) return;
     const token = {};
-    const opened = await openStationSlot(deps.storage, {
-      writeFailed: (e) => {
-        if (slotToken === token) writeFailed(e);
+    const opened = await openStationSlot(
+      deps.storage,
+      {
+        writeFailed: (e) => {
+          if (slotToken === token) writeFailed(e);
+        },
+        wrote: () => {
+          if (slotToken === token) wrote();
+        },
       },
-      wrote: () => {
-        if (slotToken === token) wrote();
-      },
-    });
+      daily ? [STATION_DAILY_KEY, STATION_ATTEMPTS_KEY] : undefined,
+    );
     if (gen !== generation) return;
     slot = opened;
     slotToken = token;
     lastOrderAt = null;
-    const c: StationController = createStationController({ content, storage: opened.storage, ui: makeUi(() => c), newSeed: deps.newSeed });
+    if (daily) {
+      book = createDailyBook(opened.storage, content);
+      set({ view: 'panel', daily: true, panel: buildDailyPanel(book, utcDate(now())), arrival: snap.arrival + 1, announcement: null });
+      return;
+    }
+    if (snap.daily) set({ daily: false });
+    install(opened);
+  }
+
+  /** Installs a controller over `opened` (the campaign, or with `day` the daily) and starts it. */
+  function install(opened: StationSlot, day?: { date: string; book: DailyBook; fresh: boolean }): void {
+    const c: StationController = createStationController({ content, storage: opened.storage, ui: makeUi(() => c), newSeed: deps.newSeed, daily: day });
     controller = c;
     // The warning of an earlier unreadable open lasts only until a read works (start prompts again if not).
     const earlierReadWarning = readWarning;
@@ -230,14 +268,46 @@ export function createStationSession(deps: StationSessionDeps): StationSession {
     });
   }
 
+  const playDaily = (date: string, fresh: boolean) => {
+    // Only the panel starts a day, once: the controller takes over from it.
+    if (snap.view !== 'panel' || !slot || !book) return;
+    const opened = slot;
+    const day = { date, book, fresh };
+    batch(() => {
+      set({ view: 'loading', panel: null });
+      install(opened, day);
+    });
+  };
+
   const session: StationSession = {
     getSnapshot: () => snap,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    openDailyPanel() {
+      const p = doOpen(true);
+      latestOpen = p;
+      return p;
+    },
+    playDaily,
+    today: () => utcDate(now()),
+    submitCode(text) {
+      if (snap.view !== 'panel' || !book) return null;
+      const parsed = parseShareCode(text, utcDate(now()));
+      if (!parsed.ok) {
+        const error = codeErrorText(parsed.error);
+        set({ announcement: { n: ++announced, text: error } });
+        return { error };
+      }
+      const intent = codeIntent(book, parsed.date);
+      const play = () => playDaily(parsed.date, intent !== 'resume');
+      if (intent === 'confirm') return { confirm: play };
+      play();
+      return null;
+    },
     open() {
-      const p = doOpen();
+      const p = doOpen(false);
       latestOpen = p;
       return p;
     },
@@ -273,6 +343,10 @@ export function createStationSession(deps: StationSessionDeps): StationSession {
       if (c) batch(() => c.discardSave());
     },
     refresh() {
+      if (snap.view === 'panel' && book) {
+        set({ panel: buildDailyPanel(book, utcDate(now())), announcement: null });
+        return;
+      }
       const c = live('station', 'shift', 'end');
       if (!c) return;
       refreshing = true;

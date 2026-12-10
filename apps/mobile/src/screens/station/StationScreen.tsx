@@ -14,6 +14,7 @@ import { useStationSession } from '../../station/useStationSession';
 import { useTheme } from '../../theme';
 import { BuildSheet } from './BuildSheet';
 import { CorruptView } from './CorruptView';
+import { DailyPanel } from './DailyPanel';
 import { PlanView } from './PlanView';
 import { ShiftView } from './ShiftView';
 import { StationEndView } from './StationEndView';
@@ -77,6 +78,8 @@ export function StationScreen({ onExit }: StationScreenProps) {
     body = <ShiftView key={arrival} onExit={onExit} />;
   } else if (view === 'end') {
     body = <StationEndView onExit={onExit} />;
+  } else if (view === 'panel') {
+    body = <DailyPanel />;
   } else if (view === 'corrupt') {
     body = <CorruptView onExit={onExit} />;
   } else {

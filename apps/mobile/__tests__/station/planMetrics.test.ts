@@ -9,6 +9,7 @@ import { describe, expect, it } from '@jest/globals';
 import { buttonFrame, plateFrame } from '@kinfall/core/art/scene';
 import { effectiveTextScale, layoutSpec, type ScreenId } from '@kinfall/core/layout/spec';
 import { softBreaks } from '@kinfall/core/models/softBreaks';
+import { resultCard } from '@kinfall/core/models/stationDaily';
 import { buildStationEndModel, buildStationModel, type StationModel } from '@kinfall/core/models/station';
 import { setLang, t } from '@kinfall/core/platform/i18n';
 import type { StationStringKey } from '@kinfall/core/platform/strings.station';
@@ -228,15 +229,20 @@ describe.each(langs)('station end screen in %s', (lang) => {
     }
   });
 
-  it.each(END_ROWS)('%s: New run and Games fit the rail on one line each', (_l, w, h, fs) => {
+  it.each(END_ROWS)('%s: the three buttons fit the rail on one line each', (_l, w, h, fs) => {
     setLang(lang);
     const { scale, spec } = endSpecOf(w, h, fs);
     const landscape = spec.orientation === 'landscape';
-    fits('rail', plan.resultRailHeight(scale), spec.regions.actions.height);
+    fits('rail', plan.resultRailHeight(scale, landscape), spec.regions.actions.height);
     fits('48 <= button', plan.TOUCH_MIN, plan.resultButtonHeight(scale));
     const inner = plan.railInnerWidth(landscape ? spec.regions.actions.width : spec.regions.content.width);
-    for (const label of [t('station.end.again'), t('hub.games')]) {
-      fits(label, plan.oneLineWidth(label, plan.END_SIZE, scale, plan.END_MIN_SCALE) + plan.END_FRAME_X, inner);
+    const whole = ['station.end.again', 'station.daily.share'] as const;
+    const paired = ['station.daily.title', 'hub.games', 'station.daily.retry', 'station.daily.backShort'] as const;
+    for (const key of whole) fits(t(key), plan.oneLineWidth(t(key), plan.END_SIZE, scale, plan.END_MIN_SCALE) + plan.END_FRAME_X, inner);
+    // Beside the primary region each has the rail; below it the last two share a row and may take two lines.
+    for (const key of paired) {
+      const width = landscape ? inner : (inner - plan.RAIL_GAP) / 2;
+      fits(`lines of ${t(key)}`, plan.wrapLines(t(key), width - plan.END_FRAME_X, plan.END_SIZE * plan.END_MIN_SCALE, scale), landscape ? 1 : 2);
     }
   });
 
@@ -245,6 +251,27 @@ describe.each(langs)('station end screen in %s', (lang) => {
     setLang(lang);
     const { scale, spec } = endSpecOf(w, h, fs);
     for (const title of [t('station.end.won'), t('station.end.lost')]) expect([title, resultCut(spec, scale, title)]).toEqual([title, false]);
+  });
+});
+
+describe.each(langs)('daily end screen in %s', (lang) => {
+  it.each(END_ROWS)('%s: the card and the cause fit the primary region', (_l, w, h, fs) => {
+    setLang(lang);
+    const { scale, spec } = endSpecOf(w, h, fs);
+    fits('primary', plan.dailyResultNeed(scale), spec.regions.primary.height);
+    const inner = spec.regions.primary.width - 2 * (plan.RESULT_PAD + plan.CARD_PAD + 1);
+    for (const result of ['won', 'lost'] as const) {
+      const state = { ...endedState('crew'), mode: 'daily' as const, seed: 'daily-2026-12-10', result };
+      const lines = resultCard(state, STATION_CONTENT, 99)
+        .split('\n')
+        .reduce((sum, line) => sum + plan.wrapLines(line, inner, plan.CARD_SIZE * plan.CAUSE_MIN_SCALE, scale), 0);
+      fits(`card lines (${result})`, lines, plan.CARD_LINES);
+    }
+    // A daily is won by surviving its shifts, so it never ends for want of hull tiers.
+    for (const e of ENDINGS.filter((x) => x !== 'tier')) {
+      const { cause } = buildStationEndModel(endedState(e), STATION_CONTENT);
+      fits(`lines of "${cause}"`, plan.wrapLines(cause, spec.regions.primary.width - 2 * plan.RESULT_PAD, plan.CAUSE_SIZE * plan.CAUSE_MIN_SCALE, scale), plan.DAILY_CAUSE_LINES);
+    }
   });
 });
 
