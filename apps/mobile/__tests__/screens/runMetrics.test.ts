@@ -194,28 +194,30 @@ describe.each(langs)('hub in %s', (lang) => {
     const { scale, spec } = specOf('hub', w, h, fs);
     const landscape = spec.orientation === 'landscape';
     const out: string[] = [];
-    // The tagline lines of the playable cards, as the screen computes them (the longest of the playable games).
-    const lines = Math.max(...GAMES.filter((g) => g.status === 'playable').map((g) => hub.taglineLines(t(g.taglineKey), spec.regions.primary.width, scale)));
+    // The rail's tagline lines, as the screen computes them (the longest of every game's, in the rail's width).
+    const railWidth = landscape ? spec.regions.actions.width : spec.regions.content.width;
+    const lines = hub.railTaglineLines((g) => t(g.taglineKey), railWidth, scale);
     // The heading gives way when the window is tight; the cards never do.
-    const heading = hub.showHeading(spec.regions.primary.height, scale, landscape, lines);
-    const need = hub.primaryNeed(scale, landscape, lines, heading) + SLACK;
+    const heading = hub.showHeading(spec.regions.primary.height, scale, landscape);
+    const need = hub.primaryNeed(scale, landscape, heading) + SLACK;
     if (need > spec.regions.primary.height) out.push(`primary ${need} > ${spec.regions.primary.height}`);
-    const rail = hub.railHeight(scale) + SLACK;
+    const rail = hub.railHeight(scale, lines) + SLACK;
     if (rail > spec.regions.actions.height) out.push(`rail ${rail} > ${spec.regions.actions.height}`);
     const inner = spec.regions.primary.width - 2 * hub.MAIN_PAD - hub.CARD_SIDE;
+    // Two playable games at least: the station is playable here (no override of the shared registry).
+    if (GAMES.filter((g) => g.status === 'playable').length < 2) out.push('fewer than two playable games');
     for (const g of GAMES) {
-      // The name (with its dot) takes one line, a tagline two; both shrink to fit (adjustsFontSizeToFit). A soon
-      // card has the name and the badge on one row: each shrinks down to 70%, and both widths must fit the row.
+      // The name (with its dot) takes one line and shrinks to fit (adjustsFontSizeToFit). A soon card has the name
+      // and the badge on one row: each shrinks down to 70%, and both widths must fit the row.
       const name = textLines(`● ${t(g.nameKey)}`, inner, hub.NAME_SIZE * 0.7, scale);
       if (name > 1) out.push(`name ${g.id} ${name} lines`);
       if (g.status === 'soon') {
         const row = textWidth(`● ${t(g.nameKey)}`.length, hub.NAME_SIZE * 0.7, scale) + textWidth(t('hub.soon').length, hub.BADGE_SIZE * 0.7, scale) + hub.BADGE_PAD_X + hub.CARD_GAP;
         if (row > inner * FILL) out.push(`soon row ${g.id} ${row} > ${Math.round(inner * FILL)}`);
-      } else {
-        // Nothing is cut: the text needs no more lines than the card gives it.
-        const tag = textLines(t(g.taglineKey), inner, hub.TAGLINE_SIZE * hub.TAGLINE_MIN_SCALE, scale);
-        if (tag > lines) out.push(`tagline ${g.id} ${tag} lines`);
       }
+      // Nothing is cut: the focused game's tagline needs no more lines than the rail gives it.
+      const tag = textLines(t(g.taglineKey), hub.taglineWidth(railWidth), hub.TAGLINE_SIZE * hub.TAGLINE_MIN_SCALE, scale);
+      if (tag > lines) out.push(`tagline ${g.id} ${tag} lines`);
       // The announcement: one line in landscape (in the primary region's width), two in portrait (the info band).
       const width = (landscape ? spec.regions.primary.width : spec.regions.content.width) - 8;
       const msg = textLines(t('hub.soonAnnounce', { game: t(g.nameKey) }), width, MESSAGE_SIZE, scale);
@@ -280,13 +282,19 @@ describe('hub heading', () => {
   it('is shown on roomy windows and dropped on the tight ones, never the cards', () => {
     const roomy = specOf('hub', 360, 640, 1);
     expect(hub.showHeading(roomy.spec.regions.primary.height, roomy.scale, false)).toBe(true);
-    // 320 wide at 150% in Spanish: the tagline takes three lines and the heading goes.
-    setLang('es');
-    const tight = specOf('hub', 320, 640, 1.5);
-    const lines = hub.taglineLines(t('hub.game.kinfall.tagline'), tight.spec.regions.primary.width, tight.scale);
-    expect(lines).toBe(3);
-    expect(hub.showHeading(tight.spec.regions.primary.height, tight.scale, false, lines)).toBe(false);
-    setLang('en');
+    // A primary region one dp short of the heading: it goes, and the cards alone still fit.
+    const need = hub.primaryNeed(1, false, true) + hub.SPARE;
+    expect(hub.showHeading(need - 1, 1, false)).toBe(false);
+    expect(hub.primaryNeed(1, false, false) + hub.SPARE).toBeLessThanOrEqual(need - 1);
+  });
+
+  it('two playable cards and a soon one fit at the portrait budget with the heading (1.0 is the worst scale: the 48 dp floors do not grow)', () => {
+    for (const w of [320, 360, 411]) {
+      const at = specOf('hub', w, MIN_BUDGET.hub.portrait, 1);
+      expect(at.spec.mode).toBe('console');
+      expect(GAMES.filter((g) => g.status === 'playable').map((g) => g.id)).toEqual(['kinfall', 'simulator']);
+      expect(hub.showHeading(at.spec.regions.primary.height, 1, false)).toBe(true);
+    }
   });
 });
 

@@ -14,7 +14,9 @@
     "golden:update": "node scripts/run-ts.mjs scripts/update-golden.ts",
     "golden:runs": "node scripts/run-ts.mjs scripts/update-run-golden.ts",
     "golden:art": "node scripts/run-ts.mjs scripts/update-art-golden.ts",
+    "golden:station": "node scripts/run-ts.mjs scripts/update-station-golden.ts",
     "bots": "node scripts/run-ts.mjs scripts/run-bots.ts",
+    "bots:station": "node scripts/run-ts.mjs scripts/run-station-bots.ts",
     "art:preview": "node scripts/run-ts.mjs scripts/preview-art.ts"
   }
 }

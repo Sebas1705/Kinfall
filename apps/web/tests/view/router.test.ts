@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setLang } from '@kinfall/core/platform/i18n';
+import { registerStrings } from '@kinfall/core/platform/registerStrings';
+import { stationEn, stationEs } from '@kinfall/core/platform/strings.station';
 import { createRouter, isolateScreen } from '../../src/view/router';
 
 function setup(): HTMLElement {
@@ -12,6 +14,8 @@ function setup(): HTMLElement {
       <section data-screen="battle"><div id="menu"><button id="move">Move</button></div></section>
       <section data-screen="event"><h2>Event</h2></section>
       <section data-screen="end"><h2>End</h2></section>
+      <section data-screen="station"><h2>Station</h2></section>
+      <section data-screen="shift"><h2>Shift</h2></section>
     </main>`;
   return document.getElementById('screens')!;
 }
@@ -19,7 +23,10 @@ function setup(): HTMLElement {
 const sections = () => [...document.querySelectorAll<HTMLElement>('[data-screen]')];
 const visible = () => sections().filter((s) => !s.hidden).map((s) => s.dataset.screen);
 
-beforeEach(() => setLang('en'));
+beforeEach(() => {
+  setLang('en');
+  registerStrings(stationEn, stationEs);
+});
 afterEach(() => setLang('en'));
 
 describe('createRouter', () => {
@@ -99,6 +106,24 @@ describe('createRouter', () => {
     setLang('es');
     router.refreshTitle();
     expect(document.title).toBe('Mapa · Kinfall');
+  });
+});
+
+describe('the station screens', () => {
+  it.each([
+    ['station', 'en', 'Station'],
+    ['shift', 'en', 'Shift'],
+    ['station', 'es', 'Estación'],
+    ['shift', 'es', 'Turno'],
+  ] as const)('show(%s) isolates its section and announces it in %s', (id, lang, name) => {
+    setLang(lang);
+    const root = setup();
+    const router = createRouter(root);
+    router.show(id);
+    expect(visible()).toEqual([id]);
+    expect(router.current()).toBe(id);
+    expect(root.querySelector('[data-announcer]')!.textContent).toBe(name);
+    expect(document.title).toContain(name);
   });
 });
 

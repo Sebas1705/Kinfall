@@ -102,6 +102,8 @@
         </section>
 
         <section class="screen" data-screen="event" id="screen-event" hidden></section>
+        <section class="screen" data-screen="station" id="screen-station" hidden></section>
+        <section class="screen" data-screen="shift" id="screen-shift" hidden></section>
         <section class="screen" data-screen="end" id="screen-end" hidden></section>
 
         <section class="run-log-panel" id="run-log-panel" aria-labelledby="run-log-title" hidden>
@@ -109,6 +111,9 @@
           <div class="log run-log" id="run-log" role="log" aria-live="polite" aria-labelledby="run-log-title" tabindex="-1"></div>
         </section>
       </main>
+
+      <!-- Host for the station's build sheet; empty until the station chunk fills it. -->
+      <div id="station-sheet" hidden></div>
 
       <footer class="footer">
         <p id="seed"></p>

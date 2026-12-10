@@ -1,0 +1,658 @@
+/* Station, shift report and build picker. Imported only by stationPage.ts, so all of it lands in the lazy
+   station chunk and the initial load never pays for it. It uses the shared tokens (--surface, --border,
+   --accent ...) and the screen-primary / screen-rail contract of the console layout (see styles.css). */
+
+/* ---- station screen ---- */
+#screen-station .screen-primary {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  gap: 0.3rem;
+}
+
+.station-legend,
+.station-status,
+.station-forecast,
+.station-orders,
+.station-selected,
+.station-note {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.station-forecast {
+  color: var(--muted);
+}
+
+.station-forecast--rail {
+  display: none;
+}
+
+/* Landscape console: the forecast moves from the primary region (full) to the rail, under the orders left. */
+.app[data-orientation='landscape'][data-mode='console'] #screen-station .station-forecast--rail {
+  display: block;
+}
+
+.app[data-orientation='landscape'][data-mode='console'] #screen-station .screen-primary > .station-forecast {
+  display: none;
+}
+
+.station-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.2rem 0.75rem;
+}
+
+.station-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.station-bar-text {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.station-bar-track {
+  display: block;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.station-bar-fill {
+  display: block;
+  height: 100%;
+  width: var(--fill, 0%);
+  background: var(--accent);
+}
+
+/* A low value also says "low" in the text; the dashed track is a second, non-colour cue. */
+.station-bar--low .station-bar-track {
+  border-style: dashed;
+}
+
+.station-bar--low .station-bar-fill {
+  background: var(--lose);
+}
+
+.station-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.station-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.2rem;
+}
+
+.station-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  min-width: 44px;
+  min-height: 2.75rem;
+  padding: 0.1rem 0.15rem;
+  text-align: center;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.station-cell:hover {
+  border-color: var(--accent);
+}
+
+.station-cell:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.cell-glyph {
+  font-weight: 700;
+  font-size: 1.1rem;
+  line-height: 1.1;
+}
+
+/* Landscape (a phone on its side, a wide window; console or fallback): the glyph (a redundant cue next to the name)
+   shrinks, the heading and the status share a line and, when the primary region is wide enough for it (a container
+   query in rem, so a larger text size turns it off), the four resource bars sit in one row. */
+#screen-station .screen-primary {
+  container: station-primary / inline-size;
+}
+
+.app[data-orientation='landscape'] .cell-glyph {
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.app[data-orientation='landscape'] #screen-station .screen-primary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  column-gap: 0.75rem;
+}
+
+.app[data-orientation='landscape'] #screen-station .screen-primary > * {
+  grid-column: 1 / -1;
+}
+
+.app[data-orientation='landscape'] #screen-station .screen-primary > .screen-heading,
+.app[data-orientation='landscape'] #screen-station .screen-primary > .station-status {
+  grid-column: auto;
+  align-self: baseline;
+}
+
+@container station-primary (min-width: 24rem) {
+  .app[data-orientation='landscape'] .station-bars {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.2rem 0.4rem;
+  }
+
+  .app[data-orientation='landscape'] .station-bar-text {
+    font-size: 0.72rem;
+    line-height: 1.15;
+  }
+}
+
+/* Names wrap onto a second line (and break inside a long word) instead of being cut off, so the full name always shows. */
+.cell-text,
+.cell-meta {
+  max-width: 100%;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  hyphens: manual;
+}
+
+.cell-text {
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.cell-meta {
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+
+/* Empty: dotted border and a plus. Locked: dashed, dimmed, with an x. Offline: struck-through name. */
+.station-cell--empty {
+  border-style: dotted;
+  background: transparent;
+}
+
+.station-cell--locked {
+  border-style: dashed;
+  background: var(--surface-2);
+  color: var(--disabled-text);
+  cursor: not-allowed;
+}
+
+.station-cell--locked .cell-text {
+  font-weight: 400;
+}
+
+.station-cell--offline {
+  border-style: dashed;
+  border-width: 2px;
+}
+
+.station-cell--offline .cell-text {
+  text-decoration: line-through;
+}
+
+/* Trouble in shapes: x offline, ! damaged, o short of crew. */
+.cell-mark {
+  position: absolute;
+  top: 0;
+  right: 0.15rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.station-cell:has(.cell-mark) {
+  padding-top: 0.45rem;
+}
+
+/* The console fit does not depend on the platform's face. No system-ui here: on Linux it picks DejaVu Sans, much wider,
+   and large text no longer fitted. Every other face is then brought to the x-height of Segoe UI (no change there),
+   which narrows the wider ones (Arial, Liberation Sans, Roboto). */
+.app[data-mode='console'] :is(#screen-station, #screen-shift) {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Liberation Sans', Arial, sans-serif;
+}
+
+.app[data-mode='console'] :is(#screen-station, #screen-shift) .screen-primary {
+  font-size-adjust: 0.5;
+}
+
+/* ---- compact console ----
+   A console primary region that is small in text-sized terms (container queries in rem: a phone at any text size, a
+   short or narrow window) drops what the cell's name and the details sheet repeat: level, health, crew, the module's
+   letter and the words of empty and locked cells. Names, marks and the 44 px targets stay. */
+.app[data-mode='console'] #screen-station .screen-primary {
+  container-type: size;
+  gap: 0.15rem 0.75rem;
+}
+
+@container station-primary (max-width: 30rem) or (max-height: 30rem) {
+  .app[data-mode='console'] #screen-station .screen-heading {
+    font-size: 0.85rem;
+    line-height: 1.2;
+  }
+
+  .app[data-mode='console'] .station-status,
+  .app[data-mode='console'] #screen-station .screen-primary > .station-forecast {
+    font-size: 0.72rem;
+    line-height: 1.15;
+  }
+
+  .app[data-mode='console'] .station-bars {
+    gap: 0.1rem 0.4rem;
+  }
+
+  .app[data-mode='console'] .station-bar {
+    gap: 0;
+  }
+
+  .app[data-mode='console'] .station-bar-text {
+    font-size: 0.68rem;
+    line-height: 1.15;
+  }
+
+  .app[data-mode='console'] .station-bar-track {
+    height: 0.25rem;
+  }
+
+  .app[data-mode='console'] :is(.station-grid, .station-row) {
+    gap: 0.15rem;
+  }
+
+  .app[data-mode='console'] .station-cell {
+    min-height: 44px;
+    padding-block: 0.05rem;
+    padding-inline: 0.1rem;
+  }
+
+  .app[data-mode='console'] .station-cell:has(.cell-mark) {
+    padding-top: 0.45rem;
+  }
+
+  .app[data-mode='console'] .cell-meta,
+  .app[data-mode='console'] .station-cell--module .cell-glyph,
+  .app[data-mode='console'] :is(.station-cell--empty, .station-cell--locked) .cell-text {
+    display: none;
+  }
+
+  .app[data-mode='console'] .cell-glyph {
+    font-size: 0.85rem;
+    line-height: 1;
+  }
+
+  .app[data-mode='console'] .cell-text {
+    font-size: 0.68rem;
+    line-height: 1.05;
+  }
+}
+
+.station-cell[aria-selected='true'] {
+  outline: 3px solid var(--accent);
+  outline-offset: -1px;
+  border-color: var(--accent);
+}
+
+/* ---- the rail ---- */
+.station-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.station-group > h3 {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.station-order-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.station-order {
+  width: 100%;
+  text-align: start;
+  padding: 0.25rem 0.6rem;
+  overflow-wrap: anywhere;
+}
+
+/* An order that cannot be given: dashed and dimmed, still focusable (its reason is below and read on focus). */
+.station-order[aria-disabled='true'],
+.build-item[aria-disabled='true'] {
+  background: var(--surface-2);
+  color: var(--disabled-text);
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+.station-reason {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+/* End shift: tight lines and a little padding inside its pixel frame; the button grows with a two-line label (it never shrinks). */
+#screen-station .screen-rail > * {
+  flex-shrink: 0;
+}
+
+#screen-station .screen-rail > .primary {
+  line-height: 1.1;
+  padding-block: 0.25rem;
+}
+
+.station-group .secondary {
+  min-height: 44px;
+}
+
+/* The abandon question stacks its buttons (stationScreen.ts picks their order). */
+.station-abandon .button-row {
+  flex-direction: column;
+}
+
+.station-abandon .danger {
+  min-height: 44px;
+}
+
+.app[data-orientation='portrait'][data-mode='console'] #screen-station .screen-rail {
+  max-height: max(6.5rem, 16dvh);
+  overflow-y: auto;
+  align-content: start;
+  /* Rows follow their content (a capped grid would otherwise squeeze a row under its two-line label). */
+  grid-auto-rows: max-content;
+}
+
+.app[data-orientation='portrait'][data-mode='console'] #screen-station .screen-rail > :is(.station-group, .station-selected, .station-note) {
+  grid-column: 1 / -1;
+}
+
+/* Portrait phones and tall portrait windows: the plan takes the height its content needs and the orders get the rest,
+   never less than the cap above. A box sized by its content cannot answer size queries, so the screen takes over as
+   the compact variant's container (as wide as the plan; a phone compacts by that width). Other portrait windows (wider
+   and short) keep the capped rail, where the plan's own height decides the variant. */
+@media (max-width: 480px) and (min-height: 600px), (min-height: 800px) {
+  .app[data-orientation='portrait'][data-mode='console'] #screen-station:not([hidden]) {
+    container: station-primary / size;
+    grid-template-rows: minmax(0, max-content) minmax(max(6.5rem, 16dvh), 1fr);
+  }
+
+  .app[data-orientation='portrait'][data-mode='console'] #screen-station .screen-primary {
+    container-type: normal;
+  }
+
+  .app[data-orientation='portrait'][data-mode='console'] #screen-station .screen-rail {
+    max-height: none;
+  }
+}
+
+/* Fallback: the rail stays pinned (as everywhere) but compact, so the plan above it is not squeezed into a sliver:
+   orders left and End shift share the first row (whole even in a short window) and the lists scroll inside. */
+.app[data-mode='fallback'] #screen-station .screen-rail {
+  max-height: min(7.5rem, 30cqh);
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  column-gap: 0.75rem;
+}
+
+.app[data-mode='fallback'] #screen-station .screen-rail > .station-orders {
+  flex: 1 1 8rem;
+}
+
+.app[data-mode='fallback'] #screen-station .screen-rail > :is(.station-group, .station-selected, .station-note, .station-reason) {
+  flex-basis: 100%;
+}
+
+/* The details sheet keeps the forecast; inline (fallback) the primary region already shows it. */
+.app[data-mode='fallback'] .station-forecast--sheet {
+  display: none;
+}
+
+.station-detail h3,
+.station-crew h3 {
+  margin: 0 0 0.25rem;
+  font-size: 0.95rem;
+}
+
+.station-crew ul {
+  margin: 0;
+  padding-inline-start: 1.1rem;
+}
+
+/* ---- shift report ---- */
+#screen-shift .screen-primary {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.shift-ticks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.shift-tick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5rem;
+  padding: 0.2rem 0.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 0.8rem;
+  line-height: 1.25;
+}
+
+.shift-tick-n {
+  font-weight: 700;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.shift-aside {
+  display: none;
+}
+
+/* Landscape console: the summary sits in the rail under Continue; the primary region keeps the heading and the ticks. */
+.app[data-orientation='landscape'][data-mode='console'] #screen-shift .shift-aside {
+  display: block;
+}
+
+.app[data-orientation='landscape'][data-mode='console'] #screen-shift .shift-summary-slot {
+  display: none;
+}
+
+/* The rail never squeezes Continue under its label, however long the summary beside it. */
+#screen-shift .screen-rail > * {
+  flex-shrink: 0;
+}
+
+#screen-shift .screen-rail > .primary {
+  line-height: 1.1;
+  padding-block: 0.25rem;
+}
+
+/* Console layout: a tick is its number and offline count on one row, the values under them. */
+.app[data-mode='console'] #screen-shift .screen-primary {
+  container: shift-primary / size;
+  gap: 0.2rem;
+}
+
+.app[data-mode='console'] .shift-tick {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 0.4rem;
+  padding: 0.1rem 0.4rem;
+  font-size: 0.8rem;
+  line-height: 1.2;
+}
+
+.app[data-mode='console'] .shift-tick-line {
+  order: 1;
+  flex-basis: 100%;
+}
+
+.app[data-mode='console'] .shift-tick-offline {
+  order: 0;
+  flex-basis: auto;
+}
+
+/* The two-column portrait band would break Continue's word: it takes the whole row. */
+.app[data-orientation='portrait'][data-mode='console'] #screen-shift .screen-rail > .primary {
+  grid-column: 1 / -1;
+}
+
+.app[data-mode='console'] .shift-ticks {
+  gap: 0.15rem;
+}
+
+.app[data-orientation='landscape'][data-mode='console'] #screen-shift .screen-rail {
+  container: shift-rail / size;
+}
+
+@container shift-primary (max-width: 30rem) or (max-height: 30rem) {
+  .app[data-mode='console'] #screen-shift .screen-heading {
+    font-size: 0.85rem;
+    line-height: 1.2;
+  }
+
+  /* Two columns, read across: 1 2 / 3 4 / 5 6. */
+  .app[data-mode='console'] .shift-ticks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.1rem;
+  }
+
+  .app[data-mode='console'] .shift-tick {
+    column-gap: 0.3rem;
+    padding: 0 0.25rem;
+    font-size: 0.68rem;
+    line-height: 1.15;
+  }
+
+  .app[data-mode='console'] .shift-tick-n {
+    font-size: 0.68rem;
+  }
+
+  .app[data-mode='console'] .shift-summary {
+    gap: 0.15rem;
+    font-size: 0.72rem;
+    line-height: 1.15;
+  }
+
+  .app[data-mode='console'] .shift-summary .station-forecast {
+    font-size: inherit;
+  }
+}
+
+@container shift-rail (max-height: 30rem) {
+  .app[data-mode='console'] #screen-shift .shift-aside {
+    margin-block-start: -0.2rem;
+  }
+
+  .app[data-mode='console'] .shift-summary {
+    gap: 0.1rem;
+    font-size: 0.68rem;
+    line-height: 1.15;
+  }
+
+  .app[data-mode='console'] .shift-summary .station-forecast {
+    font-size: inherit;
+  }
+}
+
+.shift-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.shift-summary p {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shift-tick {
+    animation: shift-in 0.2s ease-out;
+  }
+}
+
+.reduce-motion .shift-tick {
+  animation: none;
+}
+
+@keyframes shift-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.3rem);
+  }
+}
+
+/* ---- build picker (inside the shared sheet) ---- */
+.build-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.build-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  padding: 0.35rem 0.6rem;
+  text-align: start;
+}
+
+.build-name {
+  font-weight: 600;
+}
+
+.build-detail {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.build-item[aria-disabled='true'] .build-detail {
+  color: var(--disabled-text);
+}

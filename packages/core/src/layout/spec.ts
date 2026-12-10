@@ -7,7 +7,7 @@ export type WidthClass = 'compact' | 'medium' | 'expanded';
 export type HeightClass = 'compact' | 'medium' | 'expanded';
 export type Orientation = 'landscape' | 'portrait';
 export type LayoutMode = 'console' | 'fallback';
-export type ScreenId = 'title' | 'map' | 'battle' | 'event' | 'end' | 'hub';
+export type ScreenId = 'title' | 'map' | 'battle' | 'event' | 'end' | 'hub' | 'station' | 'shift';
 
 export interface Rect {
   x: number;
@@ -73,6 +73,17 @@ export const MIN_HEIGHT_PX = 320;
  * 411x470 at 100%), 475 is the smallest value, rounded up to 5, for which every console row fits in English and
  * Spanish. The web hub still fits within it (a 360x640 phone at 130% is 492 text-sized px).
  *
+ * The station and shift budgets are not a measurement of what those screens happened to need: they are the
+ * console contract (640x360 and 360x640 are consoles at 100% and 130% text: at most 360 / 1.3 in landscape and
+ * 640 / 1.3 in portrait), and the web screens are compacted to hold it. In a small console region (rem
+ * container queries in the station's own stylesheet) a grid cell keeps its name and a mark for offline,
+ * damaged or short of crew (level, health and crew stay in its name and the details sheet), and the shift
+ * report sets its ticks in two columns, with the offline modules named once and counted per tick. The proofs
+ * (apps/web/tests/e2e/station-fit.spec.ts) load worst-case saves (a built-up tier 1, a full tier 3 station,
+ * a blackout, lost crew), in English and Spanish, at 100%, 130% and 150% text, at the budget heights for 640
+ * and 914 wide landscape and 360 and 320 wide portrait: nothing scrolls except the rail's lists of orders.
+ * An Android client has to meet the same numbers with its own compaction.
+ *
  * The title and event portrait budgets (460), the title landscape budget (245) and the end portrait
  * budget (330) were raised after the mobile fit proofs (apps/mobile/__tests__/screens/runMetrics.test.ts,
  * run over every console row of the contract up to 200% text) showed the Android screens overflow
@@ -90,6 +101,9 @@ export const MIN_BUDGET: Record<ScreenId, ScreenBudget> = {
   event: { landscape: 250, portrait: 460 },
   end: { landscape: 210, portrait: 330 },
   hub: { landscape: 235, portrait: 475 },
+  // Station and shift: the console contract, met by compaction (see the comment above).
+  station: { landscape: 276, portrait: 492 },
+  shift: { landscape: 276, portrait: 492 },
 };
 
 // Band heights (px at text scale 1). The HUD was measured on the web shell: 52 px, which is the

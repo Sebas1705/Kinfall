@@ -12,21 +12,35 @@ import { Plate, usePlateText } from './PixelFrame';
 /** Non-blocking "could not save" warning: once per failure streak, dismissible, gone after a good save. */
 export function SaveBanner() {
   const { session, snapshot } = useRunSession();
-  const theme = useTheme();
-  const ink = usePlateText();
   useLang();
   const warning = snapshot.saveWarning;
   const text = warning ? t('save.failed', { reason: warning.error.replace(/[.\s]+$/, '') }) : '';
-  useAnnounce(warning, text);
-  if (!warning) return null;
+  return <SaveWarningBox warningKey={warning} text={text} onDismiss={() => session.dismissSaveWarning()} testID="save-warning" />;
+}
+
+export interface SaveWarningBoxProps {
+  /** The warning being shown (null hides the box); a new one is announced once on iOS. */
+  warningKey: unknown;
+  text: string;
+  onDismiss: () => void;
+  /** testIDs `${testID}` and `${testID}-dismiss`. */
+  testID: string;
+}
+
+/** The look of a save warning (Kinfall's run and the station): a plate with a warning stripe, the sentence and Dismiss. */
+export function SaveWarningBox({ warningKey, text, onDismiss, testID }: SaveWarningBoxProps) {
+  const theme = useTheme();
+  const ink = usePlateText();
+  useAnnounce(warningKey, text);
+  if (warningKey === null || warningKey === undefined) return null;
   return (
-    <Plate style={styles.box} testID="save-warning">
+    <Plate style={styles.box} testID={testID}>
       {/* Warning stripe; the words say what happened. */}
       <View style={[styles.stripe, { backgroundColor: theme.danger }]} />
       <AppText style={[styles.text, { color: ink.text }]} accessibilityRole="alert" accessibilityLiveRegion="polite">
         {text}
       </AppText>
-      <Button label={t('save.dismiss')} onPress={() => session.dismissSaveWarning()} testID="save-warning-dismiss" />
+      <Button label={t('save.dismiss')} onPress={onDismiss} testID={`${testID}-dismiss`} />
     </Plate>
   );
 }

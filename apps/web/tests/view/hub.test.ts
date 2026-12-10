@@ -32,13 +32,13 @@ describe('renderHub', () => {
     const { root } = render();
     expect(cards(root).map((c) => c.textContent)).toEqual([
       expect.stringContaining('Kinfall'),
-      expect.stringContaining('Simulator'),
+      expect.stringContaining('Station'),
       expect.stringContaining('Survival'),
     ]);
     setLang('es');
     renderHub(root, { focused: 'kinfall', onPlay: vi.fn(), onFocus: vi.fn(), onSoon: vi.fn() });
     expect(root.querySelector('h2')?.textContent).toBe('Elige un juego');
-    expect(cards(root)[1]!.textContent).toContain('Simulador');
+    expect(cards(root)[1]!.textContent).toContain('Estación');
     expect(cards(root)[2]!.textContent).toContain('Supervivencia');
     expect(root.querySelector('#hub-play')?.textContent).toBe('Jugar');
   });
@@ -52,17 +52,17 @@ describe('renderHub', () => {
   it('says "coming soon" once on a soon card (the badge, no tagline) and shows the tagline of a playable one', () => {
     const { root } = render();
     const [kinfall, simulator, survival] = cards(root);
-    expect(kinfall!.querySelector('.hub-card__tagline')).not.toBeNull();
-    expect(kinfall!.querySelector('.hub-card__badge')).toBeNull();
-    for (const card of [simulator!, survival!]) {
-      expect(card.querySelector('.hub-card__tagline')).toBeNull();
-      expect(card.textContent!.match(/Coming soon/g)).toHaveLength(1);
+    for (const card of [kinfall!, simulator!]) {
+      expect(card.querySelector('.hub-card__tagline')).not.toBeNull();
+      expect(card.querySelector('.hub-card__badge')).toBeNull();
     }
+    expect(survival!.querySelector('.hub-card__tagline')).toBeNull();
+    expect(survival!.textContent!.match(/Coming soon/g)).toHaveLength(1);
   });
 
   it('marks soon cards aria-disabled', () => {
     const { root } = render();
-    expect(cards(root).map((c) => c.getAttribute('aria-disabled'))).toEqual([null, 'true', 'true']);
+    expect(cards(root).map((c) => c.getAttribute('aria-disabled'))).toEqual([null, null, 'true']);
   });
 
   it('moves focus with arrows, wrapping, and reports it', () => {
@@ -92,11 +92,20 @@ describe('renderHub', () => {
     const onPlay = vi.fn();
     const onSoon = vi.fn();
     const { root } = render({ onPlay, onSoon });
-    key(cards(root)[1]!, 'Enter');
-    expect(onSoon).toHaveBeenCalledWith('Simulator');
-    cards(root)[2]!.click();
+    key(cards(root)[2]!, 'Enter');
     expect(onSoon).toHaveBeenCalledWith('Survival');
+    cards(root)[2]!.click();
+    expect(onSoon).toHaveBeenCalledTimes(2);
     expect(onPlay).not.toHaveBeenCalled();
+  });
+
+  it('plays the station on Enter', () => {
+    const onPlay = vi.fn();
+    const onSoon = vi.fn();
+    const { root } = render({ onPlay, onSoon });
+    key(cards(root)[1]!, 'Enter');
+    expect(onPlay).toHaveBeenCalledWith('simulator');
+    expect(onSoon).not.toHaveBeenCalled();
   });
 
   it('Play button plays the focused game, or announces a soon one', () => {

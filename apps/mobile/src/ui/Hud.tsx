@@ -19,6 +19,9 @@ import { AppText } from './AppText';
 import { BUTTON_SIZE, CHIP_SIZE, HUD_GAP, HUD_PAD, TITLE_MIN_WIDTH, hudPlan } from './hudMetrics';
 import { useLayoutSpec } from './useLayoutSpec';
 
+/** The HUD buttons are never disabled; the state is still given, as for every other touchable. */
+const ENABLED = { disabled: false } as const;
+
 type ViewRef = Ref<ComponentRef<typeof View>>;
 
 export interface HudProps {
@@ -115,6 +118,7 @@ export function Hud({ screen, onSettings, party = [], zoneLabel, onExtra, extraR
           onPress={onExtra}
           accessibilityRole="button"
           accessibilityLabel={extra}
+          accessibilityState={ENABLED}
           style={({ pressed }) => [styles.settings, { borderColor: theme.border, opacity: pressed ? 0.6 : 1 }]}
           testID={extraTestID}
         >
@@ -128,6 +132,7 @@ export function Hud({ screen, onSettings, party = [], zoneLabel, onExtra, extraR
         onPress={onSettings}
         accessibilityRole="button"
         accessibilityLabel={t('hud.settings')}
+        accessibilityState={ENABLED}
         style={({ pressed }) => [styles.settings, { borderColor: theme.border, opacity: pressed ? 0.6 : 1 }]}
         testID="hud-settings"
       >
