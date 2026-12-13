@@ -68,8 +68,15 @@ function askAbandon(trigger: HTMLButtonElement, onYes: () => void): void {
     rail.scrollTop = rail.scrollHeight;
     no.focus();
     const r = yes.getBoundingClientRect();
-    if (r.top >= spot.bottom || r.bottom <= spot.top) return;
+    if (r.top >= spot.bottom || r.bottom <= spot.top) break;
   }
+  // The rail may scroll as it opens, bringing another control (Daily challenge) under the pointer: a second tap or
+  // click on the former spot must not reach it.
+  const guard = (e: MouseEvent) => {
+    if (row.isConnected && !row.contains(e.target as Node) && e.detail && e.clientX >= spot.left && e.clientX <= spot.right && e.clientY >= spot.top && e.clientY <= spot.bottom) e.stopPropagation();
+  };
+  addEventListener('click', guard, true);
+  setTimeout(() => removeEventListener('click', guard, true), 1000);
 }
 
 const moduleName = (id: string): string => t(`station.module.${id}.name` as StationStringKey);

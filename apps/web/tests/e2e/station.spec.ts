@@ -233,6 +233,29 @@ for (const [width, height] of [[360, 640], [1280, 800]] as const) {
   });
 }
 
+// The rail may be scrolled to its end when the question opens: what moves under the second tap (the Daily challenge
+// button, below Abandon campaign) must not be activated either.
+for (const gap of ['double', 'slow'] as const) {
+  test(`station: a ${gap} second activation of Abandon campaign does not reach the button that moves under it`, async ({ page, hasTouch }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await openStation(page);
+    const abandon = page.locator('#screen-station [data-action="abandon"]');
+    await abandon.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+    const box = (await abandon.boundingBox())!;
+    const x = box.x + box.width * 0.08;
+    const y = box.y + box.height / 2;
+    const tap = () => (hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+    if (gap === 'double' && !hasTouch) await page.mouse.dblclick(x, y);
+    else {
+      await tap();
+      if (gap === 'slow') await page.waitForTimeout(ARMED);
+      await tap();
+    }
+    await expect(page.locator('#screen-station .daily-panel')).toHaveCount(0);
+    await expect(page.locator('[data-action="abandon-no"]')).toBeVisible();
+  });
+}
+
 test('station: a new player is told to assign crew, ignore is not an order and Escape returns to the slot', async ({ page }) => {
   // A seeded plan with an announced event (a random campaign may open with none).
   await openStationWithForecast(page, true);
