@@ -3,14 +3,14 @@
 // that React reads through useSyncExternalStore (see useStationSession.tsx). Plain TypeScript:
 // unit-testable without React.
 //
-// Opening: every open waits for the writes of the previous slot to land, then reads the slot again and
-// starts a new controller. Until it has, every action is ignored (the view is 'loading'). When opens
+// Opening: every open waits for the writes of the previous slot to settle, then reuses a slot with
+// failed writes or reads it again. Until it has, every action is ignored (the view is 'loading'). When opens
 // overlap, only the latest one starts a controller; an older one that finishes later changes nothing.
 //
 // Saves: a write that fails shows one warning per failure streak (the snapshot carries the storage's
-// text; the screen builds the sentence); a later good write hides it. An unreadable slot is played in
-// memory with a warning and is never written; the next open reads it again. A corrupt save is left in
-// place: only discardSave (the confirmed discard of the corrupt view) removes it.
+// text; the screen builds the sentence). Successful writes clear it once every failed key is saved.
+// An unreadable slot is played in memory with a warning, and the next open reads it again. A corrupt
+// save stays in place until discardSave (the confirmed discard of the corrupt view).
 import { buildDailyPanel, codeErrorText, codeIntent, type DailyPanelModel } from '@kinfall/core/models/stationDaily';
 import type { ShiftModel, SlotAction, StationEndModel, StationModel } from '@kinfall/core/models/station';
 import { createStationController, type StationController, type StationUi } from '@kinfall/core/models/stationController';
@@ -58,7 +58,7 @@ export interface StationSnapshot {
 export interface StationSession {
   getSnapshot(): StationSnapshot;
   subscribe(listener: () => void): () => void;
-  /** Waits for pending writes, re-reads the slot, starts the controller (resume, new campaign or corrupt). */
+  /** Waits for pending writes, opens the campaign slot and starts the controller. */
   open(): Promise<void>;
   /** Opens the daily slot and shows the panel; `open` goes back to the campaign. */
   openDailyPanel(): Promise<void>;
@@ -121,8 +121,8 @@ export function createStationSession(deps: StationSessionDeps): StationSession {
   let slot: StationSlot | null = null;
   /** The daily book over the installed slot, when that slot is the daily one. */
   let book: DailyBook | null = null;
-  /** Identifies the installed slot: callbacks of any other slot are ignored. */
-  let slotToken: object | null = null;
+  /** The latest campaign and daily slots, reusable while any of their writes have failed. */
+  const slots = new Map<boolean, StationSlot>();
   /** Bumped by every open: an open that is no longer the latest installs nothing. */
   let generation = 0;
   let latestOpen: Promise<void> = Promise.resolve();
@@ -226,27 +226,35 @@ export function createStationSession(deps: StationSessionDeps): StationSession {
     const previous = slot;
     if (previous) await previous.whenIdle();
     if (gen !== generation) return;
-    const token = {};
-    const opened = await openStationSlot(
-      deps.storage,
-      {
-        writeFailed: (e) => {
-          if (slotToken === token) writeFailed(e);
-        },
-        wrote: () => {
-          if (slotToken === token) wrote();
-        },
-      },
-      daily ? [STATION_DAILY_KEY, STATION_ATTEMPTS_KEY] : undefined,
-    );
+    const cached = slots.get(daily);
+    const opened: StationSlot = cached && cached.writeError !== null
+      ? cached
+      : await openStationSlot(
+          deps.storage,
+          {
+            writeFailed: (e) => {
+              if (slot === opened) writeFailed(e);
+            },
+            wrote: () => {
+              if (slot === opened && opened.writeError === null) wrote();
+            },
+          },
+          daily ? [STATION_DAILY_KEY, STATION_ATTEMPTS_KEY] : undefined,
+        );
     if (gen !== generation) return;
     slot = opened;
-    slotToken = token;
+    slots.set(daily, opened);
     // The campaign and the daily are saved apart: a warning, and the streak that silences the next, belong to one slot.
     if (daily !== snap.daily) {
       saveFailing = false;
       readWarning = false;
       if (snap.saveWarning !== null) set({ saveWarning: null });
+    }
+    const writeError = opened.writeError;
+    if (writeError !== null) {
+      saveFailing = true;
+      readWarning = false;
+      if (snap.saveWarning !== writeError) set({ saveWarning: writeError });
     }
     lastOrderAt = null;
     if (daily) {

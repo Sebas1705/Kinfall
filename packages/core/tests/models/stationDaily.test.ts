@@ -190,3 +190,23 @@ describe('daily panel', () => {
     for (const text of texts) expect(text).not.toMatch(/^station\./);
   });
 });
+
+it.each(['started', 'resumed'] as const)('keeps the number of the %s attempt when another is counted', (kind) => {
+  const store = fakeStorage();
+  if (kind === 'resumed') {
+    setup(store).controller.start();
+    setup(store, TODAY, true).controller.start();
+  }
+  const attempt = kind === 'resumed' ? 2 : 1;
+  const h = setup(store);
+  h.controller.start();
+
+  const otherBook = createDailyBook(store, C);
+  expect(otherBook.recordStart(TODAY)).toBe(attempt + 1);
+  playOut(h);
+  expect(h.calls.end[0]?.card).toContain(` · attempt ${attempt}\n`);
+
+  configureI18n({ detect: () => 'es' });
+  h.controller.refresh();
+  expect(h.calls.end[1]?.card).toContain(` · intento ${attempt}\n`);
+});

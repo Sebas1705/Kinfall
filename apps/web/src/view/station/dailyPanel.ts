@@ -6,7 +6,8 @@ import { t } from '@kinfall/core/platform/i18n';
 import { confirmInline, el } from '../screens/dom';
 
 export interface DailyPanelHandlers {
-  playToday(): void;
+  /** Starts today or returns the action to run after confirmation. */
+  playToday(): (() => void) | null;
   resume(date: string): void;
   /** Returns what is wrong with the code, or a request to confirm, or nothing when the code was taken. */
   code(text: string): { error: string } | { confirm: () => void } | null;
@@ -29,12 +30,15 @@ function ask(trigger: HTMLButtonElement, onYes: () => void): void {
   });
 }
 
-export function renderDailyPanel(host: HTMLElement, model: DailyPanelModel, h: DailyPanelHandlers, focus: boolean): void {
+export function renderDailyPanel(host: HTMLElement, model: DailyPanelModel, h: DailyPanelHandlers): void {
   // A redraw (a language change) keeps what was typed.
   const typed = host.querySelector<HTMLInputElement>('.daily-code input')?.value ?? '';
 
   const today = button('daily-play', t('station.daily.playToday'), 'primary');
-  today.addEventListener('click', () => (model.needsConfirm ? ask(today, h.playToday) : h.playToday()));
+  today.addEventListener('click', () => {
+    const confirm = h.playToday();
+    if (confirm) ask(today, confirm);
+  });
   const rail = el('div', { class: 'screen-rail' }, today);
   for (const [action, entry] of [
     ['daily-continue', model.resume],
@@ -74,7 +78,6 @@ export function renderDailyPanel(host: HTMLElement, model: DailyPanelModel, h: D
 
   const heading = el('h2', { class: 'screen-heading', 'data-screen-heading': true, tabindex: '-1' }, model.title);
   host.replaceChildren(el('div', { class: 'screen-primary daily-panel' }, heading, el('p', { class: 'station-status' }, model.todayLabel), form), rail);
-  if (focus) heading.focus();
 }
 
 /** Turns the shared end screen (already rendered in `host`) into the daily's. */

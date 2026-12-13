@@ -227,8 +227,7 @@ for (const [width, height] of [[360, 640], [1280, 800]] as const) {
     }
     // A deliberate yes, given after reading the question, still abandons.
     await abandon.click();
-    await page.waitForTimeout(ARMED);
-    await yes.click();
+    await answerYes(yes);
     await expect(ordersLeft(page)).toHaveText('Orders left: 4');
     expect(await saved(page)).not.toBe(before);
   });

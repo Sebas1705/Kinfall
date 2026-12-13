@@ -68,6 +68,7 @@ export function createStationController(deps: StationControllerDeps): StationCon
   let resolved: StationState | null = null;
   let phase: 'station' | 'shift' | 'end' = 'station';
   let selectedSlot: number | null = null;
+  let attempt = 1;
 
   function showStation(focus: boolean): void {
     if (state) ui.showStation({ ...buildStationModel(state, content), ...dailyTag() }, { focus });
@@ -75,7 +76,7 @@ export function createStationController(deps: StationControllerDeps): StationCon
 
   function showEnd(): void {
     if (!state || state.result === null) return;
-    const card = daily ? { card: resultCard(state, content, Math.max(1, daily.book.attempts(daily.date))) } : {};
+    const card = daily ? { card: resultCard(state, content, attempt) } : {};
     ui.showEnd({ ...buildStationEndModel(state, content), ...dailyTag(), ...card });
   }
 
@@ -105,7 +106,7 @@ export function createStationController(deps: StationControllerDeps): StationCon
   }
 
   function begin(): void {
-    if (daily) daily.book.recordStart(daily.date);
+    if (daily) attempt = daily.book.recordStart(daily.date);
     state = daily ? createStation(dailySeed(daily.date), 'daily', content) : createStation(newSeed(), 'campaign', content);
     selectedSlot = null;
     save();
@@ -120,6 +121,7 @@ export function createStationController(deps: StationControllerDeps): StationCon
       begin();
     } else if (loaded.kind === 'ok') {
       state = loaded.state;
+      if (daily) attempt = daily.book.attempts(daily.date) || 1;
       selectedSlot = null;
       // A save normally holds a plan or the final state; a stray report is moved on to its next plan.
       if (state.phase === 'report') state = advance(state, content);

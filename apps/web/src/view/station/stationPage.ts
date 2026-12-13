@@ -218,8 +218,8 @@ export async function startStationPage(host: StationHost): Promise<StationHandle
   }
 
   function showPanel(focus: boolean): void {
-    renderDailyPanel(stationSection, buildDailyPanel(book, today()), panelHandlers, focus);
-    goto('station', { focus: false });
+    renderDailyPanel(stationSection, buildDailyPanel(book, today()), panelHandlers);
+    goto('station', { focus });
   }
 
   function openPanel(): void {
@@ -256,8 +256,16 @@ export async function startStationPage(host: StationHost): Promise<StationHandle
 
   const panelHandlers = {
     // The date is read at the press: the panel may have been open across midnight.
-    playToday: () => playDaily(today(), true),
-    resume: (date: string) => playDaily(date, false),
+    playToday() {
+      const play = () => playDaily(today(), true);
+      if (book.saved()?.ended === false) return play;
+      play();
+      return null;
+    },
+    resume(date: string) {
+      if (book.saved()?.date === date) playDaily(date, false);
+      else showPanel(true);
+    },
     code(text: string) {
       const parsed = parseShareCode(text, today());
       if (!parsed.ok) return { error: codeErrorText(parsed.error) };

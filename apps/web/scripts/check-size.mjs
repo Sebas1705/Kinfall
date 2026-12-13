@@ -39,8 +39,9 @@ const MAX_GROWTH = 150;
 // away from the spot that was activated). Now 22_540 (-30): the arming delay lives in the shared confirmInline.
 // Then 22_714 (+75): hull expansions cost credits and supplies (a second order string es+en, the content shape and
 // its validation). Then 26_249 (+3535): the daily challenge (date and code, panel, result card and end actions, its
-// strings es+en and CSS). Set to the measured size.
-const STATION_BUDGET = 26_249;
+// strings es+en and CSS). Then 26_265 (+16): the daily review fixes (confirm decided at the press, stale
+// continue buttons, focus on open). Set to the measured size.
+const STATION_BUDGET = 26_265;
 const ART_BUDGET = 60_000;
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const indexPath = join(dist, 'index.html');

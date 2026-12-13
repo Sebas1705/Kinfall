@@ -10,6 +10,8 @@ import { STATION_STORAGE_KEY } from '@kinfall/core/platform/stationStorage';
 export interface StationSlot {
   /** Null without a storage. After a failed read, every call throws the read error. */
   storage: StorageLike | null;
+  /** Error from a failed write that has yet to be superseded on the same key. */
+  readonly writeError: string | null;
   /** Resolves once every queued write and removal has landed (or failed). */
   whenIdle(): Promise<void>;
 }
@@ -17,13 +19,13 @@ export interface StationSlot {
 export interface StationSlotEvents {
   /** A queued write or removal failed; `error` is the storage's text. */
   writeFailed(error: string): void;
-  /** A queued write landed. */
+  /** A queued write or removal landed. */
   wrote(): void;
 }
 
 /** `keys` are the entries read at opening: the campaign slot, or the daily slot and its attempt counter. */
 export async function openStationSlot(storage: AsyncStorageLike | null, on: StationSlotEvents, keys: string[] = [STATION_STORAGE_KEY]): Promise<StationSlot> {
-  if (!storage) return { storage: null, whenIdle: () => Promise.resolve() };
+  if (!storage) return { storage: null, writeError: null, whenIdle: () => Promise.resolve() };
 
   let texts: (string | null)[];
   try {
@@ -33,7 +35,7 @@ export async function openStationSlot(storage: AsyncStorageLike | null, on: Stat
     const refuse = (): never => {
       throw new Error(error);
     };
-    return { storage: { getItem: refuse, setItem: refuse, removeItem: refuse }, whenIdle: () => Promise.resolve() };
+    return { storage: { getItem: refuse, setItem: refuse, removeItem: refuse }, writeError: null, whenIdle: () => Promise.resolve() };
   }
 
   const memory = new Map<string, string>();
@@ -42,31 +44,38 @@ export async function openStationSlot(storage: AsyncStorageLike | null, on: Stat
   });
   let queue: Promise<void> = Promise.resolve();
 
-  const enqueue = (task: () => Promise<void>, landed: () => void) => {
+  const failures = new Map<string, string>();
+  const enqueue = (key: string, task: () => Promise<void>) => {
     queue = queue
       .then(async () => {
         try {
           await task();
         } catch (e) {
-          on.writeFailed(describe(e));
+          const error = describe(e);
+          failures.set(key, error);
+          on.writeFailed(error);
           return;
         }
-        landed();
+        failures.delete(key);
+        on.wrote();
       })
       // A throwing listener must not stop the writes queued after it.
       .catch(() => {});
   };
 
   return {
+    get writeError() {
+      return failures.values().next().value ?? null;
+    },
     storage: {
       getItem: (key) => memory.get(key) ?? null,
       setItem(key, value) {
         memory.set(key, value);
-        enqueue(() => storage.setItem(key, value), () => on.wrote());
+        enqueue(key, () => storage.setItem(key, value));
       },
       removeItem(key) {
         memory.delete(key);
-        enqueue(() => storage.removeItem(key), () => {});
+        enqueue(key, () => storage.removeItem(key));
       },
     },
     async whenIdle() {
