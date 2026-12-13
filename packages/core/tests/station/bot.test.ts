@@ -132,6 +132,16 @@ describe('station balance', () => {
   }, 120_000);
 });
 
+describe('station balance: every day', () => {
+  it('steady survives the daily on at least 90% of 500 dates', () => {
+    const day = (i: number): string => new Date(Date.UTC(2026, 11, 1 + i)).toISOString().slice(0, 10);
+    const won = Array.from({ length: 500 }, (_, i) => `daily-${day(i)}`).filter(
+      (seed) => simulateStation(seed, 'daily', STATION_CONTENT, 'steady').state.result === 'won',
+    ).length;
+    expect(won).toBeGreaterThanOrEqual(450);
+  }, 120_000);
+});
+
 describe('station balance: supplies', () => {
   it('the supply half of the hull cost matters: halving it wins clearly more campaigns (200 seeds)', () => {
     const cheapFood = structuredClone(STATION_CONTENT);

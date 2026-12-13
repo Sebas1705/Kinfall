@@ -304,7 +304,7 @@ export function ShiftView({ onExit }: { onExit: () => void }) {
   const hud = (
     <Hud
       screen="shift"
-      zoneLabel={t('station.report.title', { n: model.shift })}
+      zoneLabel={model.daily ? `${t('station.report.title', { n: model.shift })} · ${model.daily.heading}` : t('station.report.title', { n: model.shift })}
       titleRef={titleRef}
       titleTestID="station-heading"
       onSettings={settings.open}

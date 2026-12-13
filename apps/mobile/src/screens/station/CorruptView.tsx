@@ -92,7 +92,11 @@ export function CorruptView({ onExit }: { onExit: () => void }) {
       testID="station-discard-confirm"
     />
   ) : (
-    <Button label={t('station.save.discard')} onPress={() => setConfirming(true)} testID="station-discard" />
+    <View style={styles.choices}>
+      <Button label={t('station.save.discard')} onPress={() => setConfirming(true)} testID="station-discard" />
+      {/* A damaged daily save can be left as it is. */}
+      {snapshot.daily ? <Button label={t('station.daily.back')} onPress={() => void session.open()} testID="station-daily-back" /> : null}
+    </View>
   );
   // The question can outgrow a console rail (large text, Spanish): the rail then scrolls, and the panel reveals
   // itself there (ConfirmPanel asks its scroll area), so yes and no are never left below the fold.
@@ -117,4 +121,5 @@ const styles = StyleSheet.create({
   main: { flex: 1, justifyContent: 'center', padding: 16, gap: 12 },
   text: { fontSize: 17, fontWeight: '600', textAlign: 'center' },
   rail: { padding: RAIL_PAD, gap: RAIL_GAP },
+  choices: { gap: RAIL_GAP },
 });

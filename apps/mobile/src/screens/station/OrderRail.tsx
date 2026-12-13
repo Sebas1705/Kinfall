@@ -38,6 +38,8 @@ import {
 const SLOT_ORDERS = new Set(['upgrade', 'repair', 'assign', 'mode']);
 
 export interface OrderRailProps {
+  /** Opens the daily panel from the campaign, or returns to the campaign from a daily. */
+  onSwitch: () => void;
   model: StationModel;
   actions: SlotAction[];
   selected: number | null;
@@ -152,7 +154,7 @@ function Group({ title, children, testID }: { title: string; children: ReactNode
   );
 }
 
-export function OrderRail({ model, actions, selected, announcement, covered, buildRef, fixed, scale, onAct, onEndPlan, onBuild }: OrderRailProps) {
+export function OrderRail({ model, actions, selected, announcement, covered, buildRef, fixed, scale, onAct, onEndPlan, onBuild, onSwitch }: OrderRailProps) {
   const theme = useTheme();
   const list = useRef<ScrollViewInstance>(null);
   // A new selection shows its orders from the top.
@@ -205,6 +207,8 @@ export function OrderRail({ model, actions, selected, announcement, covered, bui
           {stationOrders.map(item)}
         </Group>
       ) : null}
+      {/* Under the orders: the campaign leads to the daily challenge, a daily back to the campaign. */}
+      <Button label={t(model.daily ? 'station.daily.back' : 'station.daily.title')} onPress={onSwitch} testID={model.daily ? 'station-daily-back' : 'station-daily-open'} />
     </View>
   );
 

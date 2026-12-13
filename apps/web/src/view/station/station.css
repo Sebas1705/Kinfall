@@ -2,6 +2,78 @@
    station chunk and the initial load never pays for it. It uses the shared tokens (--surface, --border,
    --accent ...) and the screen-primary / screen-rail contract of the console layout (see styles.css). */
 
+/* ---- daily challenge ---- */
+.daily-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.daily-code input {
+  flex: 1 1 10rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 0.5rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.daily-code .station-reason {
+  flex-basis: 100%;
+}
+
+.daily-card {
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 0.85rem;
+}
+
+.daily-feedback {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.daily-feedback:empty,
+.daily-end .end-score,
+.daily-end .end-scene,
+.daily-end .end-note:empty {
+  display: none;
+}
+
+.app[data-orientation='portrait'][data-mode='console'] #screen-end .daily-end-rail {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+
+.app[data-mode='console'] #screen-end .daily-end {
+  gap: 0.15rem;
+  font-size-adjust: 0.5;
+}
+
+.app[data-mode='console'] .daily-end .screen-heading {
+  font-size: 1rem;
+  line-height: 1.2;
+}
+
+.app[data-mode='console'] .daily-end :is(.end-note, .daily-card, .daily-feedback) {
+  font-size: 0.72rem;
+  line-height: 1.25;
+  padding-block: 0.2rem;
+  margin: 0;
+}
+
 /* ---- station screen ---- */
 #screen-station .screen-primary {
   overflow-y: auto;
@@ -655,4 +727,16 @@
 
 .build-item[aria-disabled='true'] .build-detail {
   color: var(--disabled-text);
+}
+
+/* Four actions in two rows: compact, still 44 px targets, so a large text size leaves the card its room. */
+.app[data-mode='console'] #screen-end .daily-end-rail > button {
+  min-height: 44px;
+  padding: 0.2rem 0.3rem;
+  font-size: 0.72rem;
+  line-height: 1.15;
+}
+
+.app[data-mode='console'] #screen-end .daily-end .screen-heading {
+  font-size: 0.85rem;
 }

@@ -97,7 +97,7 @@ describe('station rail', () => {
     const { station } = mount();
     const model = { ...buildStationModel(createStation('blocked', 'campaign', STATION_CONTENT), STATION_CONTENT), canEndPlan: false };
     const endPlan = vi.fn();
-    renderStation(station, model, { select() {}, act() {}, endPlan, abandon() {}, selected: () => null, actions: () => [] });
+    renderStation(station, model, { select() {}, act() {}, endPlan, abandon() {}, openDaily: () => {}, back: () => {}, selected: () => null, actions: () => [] });
     const end = station.querySelector<HTMLButtonElement>('button[data-action="end-shift"]')!;
     expect(end.disabled).toBe(false);
     expect(end.getAttribute('aria-disabled')).toBe('true');
@@ -108,7 +108,7 @@ describe('station rail', () => {
     end.click();
     expect(endPlan).not.toHaveBeenCalled();
     // A redraw keeps the focus on it (it is found again by its key).
-    renderStation(station, model, { select() {}, act() {}, endPlan, abandon() {}, selected: () => null, actions: () => [] });
+    renderStation(station, model, { select() {}, act() {}, endPlan, abandon() {}, openDaily: () => {}, back: () => {}, selected: () => null, actions: () => [] });
     expect(document.activeElement).toBe(station.querySelector('button[data-action="end-shift"]'));
   });
 
@@ -119,7 +119,7 @@ describe('station rail', () => {
       const state = createStation('repeat', 'campaign', STATION_CONTENT);
       const model = buildStationModel(state, STATION_CONTENT);
       const act = vi.fn();
-      const h = { select() {}, act, endPlan() {}, abandon() {}, selected: () => null, actions: () => [{ order: { type: 'recruit' as const, role: 'engineer' as const }, label: 'Recruit Engineer', enabled: true, reason: null }] };
+      const h = { select() {}, act, endPlan() {}, abandon() {}, openDaily: () => {}, back: () => {}, selected: () => null, actions: () => [{ order: { type: 'recruit' as const, role: 'engineer' as const }, label: 'Recruit Engineer', enabled: true, reason: null }] };
       renderStation(station, model, h);
       const recruit = () => station.querySelector<HTMLButtonElement>('.station-order:not([aria-disabled="true"])[data-key*="recruit"]')!;
       expect(recruit()).not.toBeNull();
@@ -161,11 +161,11 @@ describe('station rail', () => {
     const { station } = mount();
     const base = buildStationModel(createStation('forecast', 'campaign', STATION_CONTENT), STATION_CONTENT);
     const model = { ...base, forecast: { ...base.forecast!, text: 'Incoming: fault, severity 1' } };
-    renderStation(station, model, { select() {}, act() {}, endPlan() {}, abandon() {}, selected: () => null, actions: () => [] });
+    renderStation(station, model, { select() {}, act() {}, endPlan() {}, abandon() {}, openDaily: () => {}, back: () => {}, selected: () => null, actions: () => [] });
     for (const q of ['.screen-primary > .station-forecast', '.screen-rail > .station-forecast--rail']) {
       expect(station.querySelector(q)!.textContent).toBe('Incoming: fault, severity 1');
     }
-    renderStation(station, { ...base, forecast: null }, { select() {}, act() {}, endPlan() {}, abandon() {}, selected: () => null, actions: () => [] });
+    renderStation(station, { ...base, forecast: null }, { select() {}, act() {}, endPlan() {}, abandon() {}, openDaily: () => {}, back: () => {}, selected: () => null, actions: () => [] });
     expect(station.querySelector('.station-forecast')).toBeNull();
   });
 
@@ -176,7 +176,7 @@ describe('station rail', () => {
     state.slots[1]!.health = 60; // solar array damaged (needs no crew)
     state.slots[2]!.health = 40; // life support damaged and without its crew member
     state.crew[0]!.slot = 3; // greenhouse staffed and healthy
-    renderStation(station, buildStationModel(state, STATION_CONTENT), { select() {}, act() {}, endPlan() {}, abandon() {}, selected: () => null, actions: () => [] });
+    renderStation(station, buildStationModel(state, STATION_CONTENT), { select() {}, act() {}, endPlan() {}, abandon() {}, openDaily: () => {}, back: () => {}, selected: () => null, actions: () => [] });
     const mark = (slot: number) => cells(station)[slot]!.querySelector('.cell-mark');
     expect(mark(0)!.textContent).toBe('×');
     expect(mark(1)!.textContent).toBe('!');

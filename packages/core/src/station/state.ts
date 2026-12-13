@@ -1,5 +1,6 @@
 import { clone } from '../sim/clone';
 import { createRng } from '../sim/rng';
+import type { Rng } from '../sim/rng';
 import type { CrewRole, ModuleId, Resources, StationContent } from './types';
 
 export interface ModuleInst {
@@ -65,28 +66,35 @@ export const SLOT_COUNT = 20;
 export const ORDERS_PER_SHIFT = 4;
 export const START_MORALE = 70;
 
-/** The campaign deck is drawn once at creation; unlock-gated events join the pool only when owned. */
+/** Fisher-Yates, in place. */
+function shuffle(items: string[], rng: Rng): string[] {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = rng.nextInt(i + 1);
+    const tmp = items[i]!;
+    items[i] = items[j]!;
+    items[j] = tmp;
+  }
+  return items;
+}
+
+/**
+ * The deck is drawn once at creation. A scenario with its own list (the daily) plays those events in an order set by the
+ * seed; the campaign draws from the pool, which unlock-gated events join only when owned.
+ */
 export function buildDeck(seed: string, mode: 'campaign' | 'daily', content: StationContent, unlocks: string[]): string[] {
   const scenario = content.scenarios[mode];
-  if (scenario.deck !== null) return [...scenario.deck];
+  const rng = createRng(`${seed}|deck`);
+  if (scenario.deck !== null) return shuffle([...scenario.deck], rng);
   const pool = Object.keys(content.events)
     .filter((id) => {
       const gate = content.events[id]!.unlock;
       return gate === undefined || unlocks.includes(gate);
     })
     .sort();
-  const rng = createRng(`${seed}|deck`);
   const deck: string[] = [];
   if (pool.length === 0) return deck;
   if (pool.length >= scenario.shifts) {
-    // Fisher-Yates over the sorted pool.
-    for (let i = pool.length - 1; i > 0; i--) {
-      const j = rng.nextInt(i + 1);
-      const tmp = pool[i]!;
-      pool[i] = pool[j]!;
-      pool[j] = tmp;
-    }
-    return pool.slice(0, scenario.shifts);
+    return shuffle(pool, rng).slice(0, scenario.shifts);
   }
   // Pool smaller than the scenario: draw with replacement from the same stream.
   for (let i = 0; i < scenario.shifts; i++) deck.push(pool[rng.nextInt(pool.length)]!);

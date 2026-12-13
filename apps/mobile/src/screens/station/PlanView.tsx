@@ -78,6 +78,7 @@ export function StationSaveBanner() {
 
 /** The HUD heading: "Shift 3 of 20 · Hull tier 1". */
 export function planTitle(model: StationModel): string {
+  if (model.daily) return `${t('station.shift', { n: model.shift, total: model.shiftsTotal })} · ${model.daily.heading}`;
   return `${t('station.shift', { n: model.shift, total: model.shiftsTotal })} · ${t('station.tier', { n: model.tier })}`;
 }
 
@@ -205,6 +206,7 @@ export function PlanView({ onExit, onBuild, sheet }: PlanViewProps) {
   confirmingRef.current = confirming;
   const closeSettings = useRef<() => void>(() => {});
 
+  const daily = snapshot.daily;
   const leave = useCallback(() => {
     closeSettings.current();
     onExitRef.current();
@@ -220,7 +222,7 @@ export function PlanView({ onExit, onBuild, sheet }: PlanViewProps) {
     () => (
       <>
         <Button label={t('hub.games')} onPress={leave} testID="station-games" />
-        {confirming ? (
+        {daily ? null : confirming ? (
           <ConfirmPanel
             question={t('station.abandonAsk')}
             yes={t('station.abandonYes')}
@@ -236,7 +238,7 @@ export function PlanView({ onExit, onBuild, sheet }: PlanViewProps) {
     ),
     // `lang` rebuilds the labels.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [confirming, leave, abandon, lang],
+    [confirming, leave, abandon, daily, lang],
   );
   // Closing the sheet (Close, back, a tap outside) with the question open drops it.
   const settings = useSettingsSheet({ extra, onClose: () => setConfirming(false) });
@@ -364,6 +366,7 @@ export function PlanView({ onExit, onBuild, sheet }: PlanViewProps) {
       onAct={(a) => session.act(a)}
       onEndPlan={endShift}
       onBuild={buildHere}
+      onSwitch={() => void (daily ? session.open() : session.openDailyPanel())}
     />
   );
 
