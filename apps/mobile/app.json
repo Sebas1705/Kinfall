@@ -2,7 +2,7 @@
   "expo": {
     "name": "Kinfall",
     "slug": "kinfall",
-    "version": "0.4.0",
+    "version": "0.4.1",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "scheme": "kinfall",
@@ -22,6 +22,7 @@
       "expo-localization",
       "expo-system-ui",
       "./plugins/withReleaseSigning",
+      "./plugins/withStaticAppIcon",
       "./plugins/withWindowsCmakePaths"
     ],
     "icon": "./assets/icon.png"
