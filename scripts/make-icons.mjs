@@ -2,7 +2,8 @@
 // Usage: node scripts/make-icons.mjs   (needs pngjs, already in the workspace)
 // Outputs into apps/mobile/assets/ and apps/web/public/:
 //   icon.png (1024, opaque, iOS and legacy), adaptive-icon.png (1024, transparent foreground),
-//   adaptive-icon-monochrome.png (1024, white silhouette), favicon.png (64).
+//   adaptive-icon-monochrome.png (1024, white silhouette), favicon.png (64),
+//   launcher-static/<density>.png (48 to 192, opaque, for plugins/withStaticAppIcon.js).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -90,6 +91,27 @@ function write(file, size, pick) {
   console.log('wrote', file);
 }
 
+/** Like write(), for sizes that are not a multiple of N: each pixel averages 4 x 4 samples. Opaque art only. */
+function writeSmooth(file, size, pick) {
+  const S = 4;
+  const png = new PNG({ width: size, height: size });
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const sum = [0, 0, 0];
+      for (let sy = 0; sy < S; sy++) for (let sx = 0; sx < S; sx++) {
+        const c = pick(Math.floor(((x * S + sx) / (size * S)) * N), Math.floor(((y * S + sy) / (size * S)) * N));
+        for (let k = 0; k < 3; k++) sum[k] += c[k];
+      }
+      const i = (y * size + x) * 4;
+      for (let k = 0; k < 3; k++) png.data[i + k] = Math.round(sum[k] / (S * S));
+      png.data[i + 3] = 255;
+    }
+  }
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, PNG.sync.write(png));
+  console.log('wrote', file);
+}
+
 const fg = foreground();
 const bg = background();
 const mobile = join(root, 'apps/mobile/assets');
@@ -97,3 +119,6 @@ write(join(mobile, 'icon.png'), 1024, (x, y) => fg[y * N + x] ?? bg[y * N + x]);
 write(join(mobile, 'adaptive-icon.png'), 1024, (x, y) => fg[y * N + x]);
 write(join(mobile, 'adaptive-icon-monochrome.png'), 1024, (x, y) => (fg[y * N + x] && fg[y * N + x] !== C.outline ? [255, 255, 255] : null));
 write(join(root, 'apps/web/public/favicon.png'), 64, (x, y) => fg[y * N + x] ?? bg[y * N + x]);
+for (const [density, size] of [['mdpi', 48], ['hdpi', 72], ['xhdpi', 96], ['xxhdpi', 144], ['xxxhdpi', 192]]) {
+  writeSmooth(join(mobile, `launcher-static/${density}.png`), size, (x, y) => fg[y * N + x] ?? bg[y * N + x]);
+}
