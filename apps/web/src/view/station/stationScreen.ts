@@ -18,6 +18,10 @@ export interface StationHandlers {
   endPlan(): void;
   /** Drops the campaign in progress and starts a new one (asked for twice in the rail). */
   abandon(): void;
+  /** Opens the daily challenge panel (campaign only). */
+  openDaily(): void;
+  /** Returns to the campaign (daily only). */
+  back(): void;
   selected(): number | null;
   actions(): SlotAction[];
 }
@@ -64,8 +68,15 @@ function askAbandon(trigger: HTMLButtonElement, onYes: () => void): void {
     rail.scrollTop = rail.scrollHeight;
     no.focus();
     const r = yes.getBoundingClientRect();
-    if (r.top >= spot.bottom || r.bottom <= spot.top) return;
+    if (r.top >= spot.bottom || r.bottom <= spot.top) break;
   }
+  // The rail may scroll as it opens, bringing another control (Daily challenge) under the pointer: a second tap or
+  // click on the former spot must not reach it.
+  const guard = (e: MouseEvent) => {
+    if (row.isConnected && !row.contains(e.target as Node) && e.detail && e.clientX >= spot.left && e.clientX <= spot.right && e.clientY >= spot.top && e.clientY <= spot.bottom) e.stopPropagation();
+  };
+  addEventListener('click', guard, true);
+  setTimeout(() => removeEventListener('click', guard, true), 1000);
 }
 
 const moduleName = (id: string): string => t(`station.module.${id}.name` as StationStringKey);
@@ -326,8 +337,17 @@ export function renderStation(host: HTMLElement, model: StationModel, h: Station
     return group('station-response', t('station.response.heading', { event: r.event.name, n: r.event.severity }), items);
   };
 
-  const abandon = el('button', { type: 'button', class: 'secondary station-order', 'data-action': 'abandon', 'data-key': 'abandon' }, t('station.abandon'));
-  abandon.addEventListener('click', () => askAbandon(abandon, () => h.abandon()));
+  // Under the orders: the campaign offers a new campaign and the daily challenge; a daily only the way back.
+  const lastGroup = (): HTMLElement => {
+    const nav = (action: string, label: string, go: () => void) => {
+      const b = el('button', { type: 'button', class: 'secondary station-order', 'data-action': action, 'data-key': action }, label);
+      b.addEventListener('click', go);
+      return b;
+    };
+    if (model.daily) return el('div', { class: 'station-group' }, nav('daily-back', t('station.daily.back'), () => h.back()));
+    const abandon = nav('abandon', t('station.abandon'), () => askAbandon(abandon, () => h.abandon()));
+    return el('div', { class: 'station-group station-abandon' }, abandon, nav('daily-open', t('station.daily.title'), () => h.openDaily()));
+  };
 
   const rail = el(
     'div',
@@ -344,14 +364,14 @@ export function renderStation(host: HTMLElement, model: StationModel, h: Station
     model.hint !== null ? el('p', { class: 'station-note station-hint' }, model.hint) : null,
     eventGroup(),
     group('station-global-orders', t('station.actions.global'), globalOrders.map(orderButton)),
-    el('div', { class: 'station-group station-abandon' }, abandon),
+    lastGroup(),
   );
 
   // ---- the primary region ----
   const primary = el(
     'div',
     { class: 'screen-primary' },
-    el('h2', { class: 'screen-heading', 'data-screen-heading': true, tabindex: '-1' }, t('screen.station')),
+    el('h2', { class: 'screen-heading', 'data-screen-heading': true, tabindex: '-1' }, model.daily?.heading ?? t('screen.station')),
     el('p', { class: 'station-status' }, `${t('station.shift', { n: model.shift, total: model.shiftsTotal })} · ${t('station.tier', { n: model.tier })}`),
     bars(model),
     model.forecast ? el('p', { class: 'station-forecast' }, model.forecast.text) : null,

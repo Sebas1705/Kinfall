@@ -242,6 +242,19 @@ export function resultNeed(scale: number, titled: boolean): number {
   return 2 * RESULT_PAD + title + scoreHeight(scale) + RESULT_GAP + CAUSE_LINES * lineHeight(CAUSE_SIZE, scale);
 }
 
+/** The daily card: its four lines and two that wrap on a narrow window, in a bordered box. */
+export const CARD_LINES = 6;
+export const CARD_SIZE = 12;
+export const CARD_PAD = 8;
+/** Lines of the cause of a daily's loss, above the card. */
+export const DAILY_CAUSE_LINES = 2;
+
+/** What a daily's primary region needs: the cause of a loss at its most lines, and the card at its most lines. */
+export function dailyResultNeed(scale: number): number {
+  const card = 2 * (CARD_PAD + 1) + CARD_LINES * lineHeight(CARD_SIZE, scale);
+  return 2 * RESULT_PAD + DAILY_CAUSE_LINES * lineHeight(CAUSE_SIZE, scale) + RESULT_GAP + card;
+}
+
 /**
  * Height of New run and of Games: a button, and never less than the report's Continue (End shift's plate), so that
  * where report and end screen are both consoles Continue's place is New run's. Elsewhere positions promise nothing:
@@ -251,9 +264,13 @@ export function resultButtonHeight(scale: number): number {
   return Math.max(buttonHeight(scale), endShiftHeight(scale));
 }
 
-/** The end screen's rail: New run and Games. */
-export function resultRailHeight(scale: number): number {
-  return 2 * RAIL_PAD + 2 * resultButtonHeight(scale) + RAIL_GAP;
+/**
+ * The end screen's rail of three buttons (New run, Daily challenge, Games; or Share, Try again, Back to campaign):
+ * stacked beside the primary region, the last two side by side below it.
+ */
+export function resultRailHeight(scale: number, landscape: boolean): number {
+  const rows = landscape ? 3 : 2;
+  return 2 * RAIL_PAD + rows * resultButtonHeight(scale) + (rows - 1) * RAIL_GAP;
 }
 
 // ---- text estimates ----

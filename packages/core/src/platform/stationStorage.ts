@@ -4,7 +4,7 @@ import type { StationContent } from '../station/types';
 import { describe, STORAGE_UNAVAILABLE } from './runStorage';
 import type { SaveResult, StorageLike } from './runStorage';
 
-/** The single storage slot of the current station campaign. */
+/** The single storage slot of the current station campaign; the daily challenge passes its own key. */
 export const STATION_STORAGE_KEY = 'kinfall.station.v1';
 
 export type StationLoadResult =
@@ -25,12 +25,12 @@ export interface StationStorage {
  * or failing storage is `unavailable`; present text that fails validation is `corrupt` and is left in
  * place so the UI can offer to discard it.
  */
-export function createStationStorage(storage: StorageLike | null, content: StationContent): StationStorage {
+export function createStationStorage(storage: StorageLike | null, content: StationContent, key: string = STATION_STORAGE_KEY): StationStorage {
   return {
     save(state: StationState): SaveResult {
       if (!storage) return { ok: false, error: STORAGE_UNAVAILABLE };
       try {
-        storage.setItem(STATION_STORAGE_KEY, serializeStation(state));
+        storage.setItem(key, serializeStation(state));
         return { ok: true };
       } catch (e) {
         return { ok: false, error: describe(e) };
@@ -40,7 +40,7 @@ export function createStationStorage(storage: StorageLike | null, content: Stati
       if (!storage) return { kind: 'unavailable', error: STORAGE_UNAVAILABLE };
       let text: string | null;
       try {
-        text = storage.getItem(STATION_STORAGE_KEY);
+        text = storage.getItem(key);
       } catch (e) {
         return { kind: 'unavailable', error: describe(e) };
       }
@@ -51,7 +51,7 @@ export function createStationStorage(storage: StorageLike | null, content: Stati
     clear(): SaveResult {
       if (!storage) return { ok: true };
       try {
-        storage.removeItem(STATION_STORAGE_KEY);
+        storage.removeItem(key);
         return { ok: true };
       } catch (e) {
         return { ok: false, error: describe(e) };

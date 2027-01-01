@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import type { SlotAction } from '@kinfall/core/models/station';
 import { setLang } from '@kinfall/core/platform/i18n';
+import { STATION_ATTEMPTS_KEY, STATION_DAILY_KEY } from '@kinfall/core/platform/stationDaily';
 import { deserializeStation, serializeStation } from '@kinfall/core/station/codec';
 import { STATION_CONTENT } from '@kinfall/core/station/content';
 import { fixtureState } from '@kinfall/core/station/fixtures';
@@ -473,5 +474,75 @@ describe('station session: the announcement', () => {
     expect(session.getSnapshot().announcement).toBeNull();
     const first = announceOne(session, clock);
     expect(first).toBeGreaterThan(0);
+  });
+});
+
+describe('station session: unsaved campaign and daily slots', () => {
+  const clock = { now: Date.UTC(2026, 11, 10, 12) };
+
+  it('restores progress and warnings separately when switching between slots with failed writes', async () => {
+    const storage = stationStorage('fresh');
+    const saved = new Map(storage.data);
+    const session = makeStationSession(storage, clock);
+    await session.open();
+    storage.failNext = [new Error('campaign write failed')];
+    session.endPlan();
+    session.continue();
+    await session.whenIdle();
+    const campaign = session.getSnapshot().station;
+    expect(campaign?.shift).toBe(2);
+    session.dismissSaveWarning();
+
+    await session.openDailyPanel();
+    expect(session.getSnapshot().saveWarning).toBeNull();
+    const date = session.today();
+    storage.failNext = Array.from({ length: 3 }, () => new Error('daily write failed'));
+    session.playDaily(date, true);
+    session.endPlan();
+    session.continue();
+    await session.whenIdle();
+    const daily = session.getSnapshot().station;
+    expect(daily?.shift).toBe(2);
+    session.dismissSaveWarning();
+
+    await session.open();
+    expect(session.getSnapshot().station).toEqual(campaign);
+    expect(session.getSnapshot().saveWarning).toBe('campaign write failed');
+    await session.openDailyPanel();
+    expect(session.getSnapshot().panel?.resume?.date).toBe(date);
+    expect(session.getSnapshot().saveWarning).toBe('daily write failed');
+    session.playDaily(date, false);
+    expect(session.getSnapshot().station).toEqual(daily);
+    await session.whenIdle();
+    expect(storage.data).toEqual(saved);
+  });
+
+  it('retains a failed counter write after the daily save lands, then reads again once both keys are saved', async () => {
+    const storage = stationStorage('fresh');
+    const read = jest.spyOn(storage, 'getItem');
+    const session = makeStationSession(storage, clock);
+    await session.open();
+    await session.openDailyPanel();
+    const date = session.today();
+    storage.failNext = [new Error('counter write failed')];
+    session.playDaily(date, true);
+    await session.whenIdle();
+    expect(storage.data.has(STATION_DAILY_KEY)).toBe(true);
+    expect(storage.data.has(STATION_ATTEMPTS_KEY)).toBe(false);
+    expect(session.getSnapshot().saveWarning).toBe('counter write failed');
+
+    await session.open();
+    read.mockClear();
+    await session.openDailyPanel();
+    expect(read).not.toHaveBeenCalled();
+    session.playDaily(date, false);
+    session.abandon();
+    await session.whenIdle();
+    expect(session.getSnapshot().saveWarning).toBeNull();
+    expect(JSON.parse(storage.data.get(STATION_ATTEMPTS_KEY)!)).toEqual({ [date]: 2 });
+
+    await session.openDailyPanel();
+    expect(read.mock.calls.map(([key]) => key)).toEqual([STATION_DAILY_KEY, STATION_ATTEMPTS_KEY]);
+    expect(session.getSnapshot().panel?.resume?.date).toBe(date);
   });
 });

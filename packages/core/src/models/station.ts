@@ -32,7 +32,14 @@ export interface SlotCell {
   label: string;
 }
 
+/** Set when the station on screen is a daily challenge. */
+export interface DailyTag {
+  date: string;
+  heading: string;
+}
+
 export interface StationModel {
+  daily?: DailyTag;
   resources: { id: ResourceId; value: number; delta: number | null; label: string }[];
   shift: number;
   shiftsTotal: number;
@@ -62,6 +69,7 @@ export interface SlotAction {
 }
 
 export interface ShiftModel {
+  daily?: DailyTag;
   shift: number;
   /** Per tick: the resource values, then how many modules were offline (only when some were). */
   ticks: { n: number; lines: string[] }[];
@@ -78,6 +86,9 @@ export interface ShiftModel {
 }
 
 export interface StationEndModel {
+  daily?: DailyTag;
+  /** The text result card (daily only). */
+  card?: string;
   result: 'won' | 'lost';
   title: string;
   cause: string;

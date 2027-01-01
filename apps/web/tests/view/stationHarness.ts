@@ -36,7 +36,7 @@ export function mount(storage: StorageLike | null = memory()): {
     select: (slot: number | null) => controller.select(slot),
     act: (a: Parameters<StationController['act']>[0]) => controller.act(a),
     endPlan: () => controller.endPlan(),
-    abandon: () => controller.newCampaign(),
+    abandon: () => controller.newCampaign(), openDaily: () => {}, back: () => {},
     selected: () => controller.selected(),
     actions: () => controller.actions(),
   };

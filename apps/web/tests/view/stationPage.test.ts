@@ -4,9 +4,11 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLang } from '@kinfall/core/platform/i18n';
 import type { StorageLike } from '@kinfall/core/platform/runStorage';
+import { STATION_DAILY_KEY } from '@kinfall/core/platform/stationDaily';
 import { STATION_STORAGE_KEY } from '@kinfall/core/platform/stationStorage';
 import { serializeStation } from '@kinfall/core/station/codec';
 import { STATION_CONTENT } from '@kinfall/core/station/content';
+import { dailySeed } from '@kinfall/core/station/daily';
 import { createStation } from '@kinfall/core/station/state';
 import { createRouter } from '../../src/view/router';
 import { startStationPage } from '../../src/view/station/stationPage';
@@ -327,6 +329,30 @@ describe('station screens in the page', () => {
     expect(games().hidden).toBe(false);
   });
 
+  it('focuses the daily heading after leaving the campaign end, and keeps focus on a language redraw', async () => {
+    const focus = HTMLElement.prototype.focus;
+    // jsdom can focus inside hidden sections, unlike the browser's station screens.
+    vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement, options) {
+      if (!this.closest('[hidden], [inert]')) focus.call(this, options);
+    });
+    const page = await startStationPage(makeHost(savedEnd('won')));
+    page.show();
+    const open = document.querySelector<HTMLButtonElement>('#screen-end [data-action="daily-open"]')!;
+    open.focus();
+    open.click();
+    expect(shown()).toEqual(['station']);
+    const heading = document.querySelector('#screen-station h2');
+    expect(heading?.textContent).toBe('Daily challenge');
+    expect(document.activeElement).toBe(heading);
+
+    const settings = document.getElementById('hud-settings')!;
+    settings.focus();
+    setLang('es');
+    page.refreshText();
+    expect(document.querySelector('#screen-station h2')?.textContent).toBe('Reto diario');
+    expect(document.activeElement).toBe(settings);
+  });
+
   it('shows the lost end screen in Spanish', async () => {
     setLang('es');
     const page = await startStationPage(makeHost(savedEnd('lost')));
@@ -336,4 +362,52 @@ describe('station screens in the page', () => {
     expect(end.querySelector('h2')!.classList.contains('lose')).toBe(true);
     expect(end.textContent).not.toMatch(/station./);
   });
+});
+
+describe('the daily panel with another tab writing the slot', () => {
+  const button = (action: string) => document.querySelector<HTMLButtonElement>(`#screen-station [data-action="${action}"]`)!;
+  const dailySave = (date: string, ended = false) => {
+    const state = createStation(dailySeed(date), 'daily', STATION_CONTENT);
+    if (ended) {
+      state.phase = 'ended';
+      state.result = 'lost';
+    }
+    return serializeStation(state);
+  };
+
+  it('asks before Play today replaces an unfinished attempt saved since the panel opened', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 10));
+    const storage = memory();
+    const page = await startStationPage(makeHost(storage));
+    page.show();
+    button('daily-open').click();
+
+    const saved = dailySave('2026-12-09');
+    storage.map.set(STATION_DAILY_KEY, saved);
+    button('daily-play').click();
+
+    expect(document.activeElement).toBe(button('daily-no'));
+    expect(storage.map.get(STATION_DAILY_KEY)).toBe(saved);
+    button('daily-yes').click();
+    expect(storage.map.get(STATION_DAILY_KEY)).toBe(dailySave('2026-12-10'));
+  });
+
+  it.each([['daily-continue', false], ['daily-last', true]] as const)(
+    'redraws a stale %s button when a different date is saved',
+    async (action, ended) => {
+      const storage = memory();
+      storage.map.set(STATION_DAILY_KEY, dailySave('2026-12-08', ended));
+      const page = await startStationPage(makeHost(storage));
+      page.show();
+      button('daily-open').click();
+
+      const stale = button(action);
+      const saved = dailySave('2026-12-09');
+      storage.map.set(STATION_DAILY_KEY, saved);
+      stale.click();
+
+      expect(storage.map.get(STATION_DAILY_KEY)).toBe(saved);
+      expect(button('daily-continue').textContent).toBe('Continue (2026-12-09)');
+    },
+  );
 });

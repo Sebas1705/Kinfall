@@ -18,7 +18,7 @@ import { effectiveTextScale } from '@kinfall/core/layout/spec';
 import type { StationEndModel } from '@kinfall/core/models/station';
 import { t } from '@kinfall/core/platform/i18n';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AccessibilityInfo, BackHandler, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useLang } from '../../platform/LangContext';
 import { useTextSize } from '../../platform/textSizeSetting';
@@ -35,9 +35,13 @@ import { useLayoutSpec } from '../../ui/useLayoutSpec';
 import { useSettingsSheet } from '../../ui/useSettingsSheet';
 import { SCORE_LABEL_SIZE, SCORE_VALUE_SIZE } from '../endMetrics';
 import {
+  CARD_LINES,
+  CARD_PAD,
+  CARD_SIZE,
   CAUSE_LINES,
   CAUSE_MIN_SCALE,
   CAUSE_SIZE,
+  DAILY_CAUSE_LINES,
   RAIL_GAP,
   RAIL_PAD,
   RESULT_GAP,
@@ -46,6 +50,7 @@ import {
   RESULT_TITLE_SIZE,
   SCORE_GAP,
   SCORE_MIN_SCALE,
+  dailyResultNeed,
   resultButtonHeight,
   resultNeed,
   resultTitleCut,
@@ -89,6 +94,25 @@ function Result({ model, titled, consoleMode }: { model: StationEndModel; titled
       <AppText style={[styles.cause, { color: theme.text }]} {...fitText(consoleMode, CAUSE_LINES, CAUSE_MIN_SCALE)} testID="station-end-cause">
         {model.cause}
       </AppText>
+    </>
+  );
+}
+
+/** A daily's result: the card (selectable) in place of the score plate, and the cause of a loss. */
+function DailyResult({ model, consoleMode }: { model: StationEndModel; consoleMode: boolean }) {
+  const theme = useTheme();
+  return (
+    <>
+      {model.result === 'lost' ? (
+        <AppText style={[styles.cause, { color: theme.text }]} {...fitText(consoleMode, DAILY_CAUSE_LINES, CAUSE_MIN_SCALE)} testID="station-end-cause">
+          {model.cause}
+        </AppText>
+      ) : null}
+      <View style={[styles.card, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+        <AppText style={[styles.cardText, { color: theme.text }]} selectable {...fitText(consoleMode, CARD_LINES, CAUSE_MIN_SCALE)} testID="station-daily-card">
+          {model.card}
+        </AppText>
+      </View>
     </>
   );
 }
@@ -143,6 +167,19 @@ export function StationEndView({ onExit }: { onExit(): void }) {
     session.abandon();
   };
 
+  /** One share sheet at a time. */
+  const sharing = useRef(false);
+  const share = () => {
+    if (!armed.current || sharing.current || !model?.card) return;
+    sharing.current = true;
+    void Share.share({ message: model.card })
+      .catch(() => {})
+      .finally(() => (sharing.current = false));
+  };
+  const switchTo = (daily: boolean) => {
+    if (armed.current) void (daily ? session.openDailyPanel() : session.open());
+  };
+
   /** Games and Android back. Only refs are read, so any render's copy does the same. */
   const leave = useCallback(() => {
     if (armed.current) onExitRef.current();
@@ -166,10 +203,11 @@ export function StationEndView({ onExit }: { onExit(): void }) {
 
   const details = t('station.detail.open');
   const titled = resultTitleCut(spec.regions.content.width, consoleMode ? spec.regions.hud.height : undefined, scale, model.title, [details, t('hud.settings')]);
-  const result = <Result model={model} titled={titled} consoleMode={consoleMode} />;
+  const daily = model.daily !== undefined;
+  const result = daily ? <DailyResult model={model} consoleMode={consoleMode} /> : <Result model={model} titled={titled} consoleMode={consoleMode} />;
   const main = consoleMode ? (
     <View style={styles.fill}>
-      <ScrollView style={styles.fill} contentContainerStyle={[styles.main, styles.grow, { minHeight: resultNeed(scale, titled) }]} testID="station-end-primary-scroll">
+      <ScrollView style={styles.fill} contentContainerStyle={[styles.main, styles.grow, { minHeight: daily ? dailyResultNeed(scale) : resultNeed(scale, titled) }]} testID="station-end-primary-scroll">
         {result}
       </ScrollView>
       <View style={styles.banner} pointerEvents="box-none">
@@ -184,10 +222,29 @@ export function StationEndView({ onExit }: { onExit(): void }) {
   );
 
   const buttonStyle = consoleMode ? { height: resultButtonHeight(scale) } : { minHeight: resultButtonHeight(scale) };
+  const button = (label: string, onPress: () => void, testID: string, primary = false) => (
+    <Button label={label} onPress={onPress} variant={primary ? 'primary' : undefined} style={buttonStyle} fit={consoleMode} testID={testID} />
+  );
+  const first = daily
+    ? button(t('station.daily.share'), share, 'station-daily-share', true)
+    : button(t('station.end.again'), newRun, 'station-new-run', true);
+  const second = daily ? button(t('station.daily.retry'), newRun, 'station-new-run') : button(t('station.daily.title'), () => switchTo(true), 'station-daily-open');
+  const third = daily ? button(t('station.daily.backShort'), () => switchTo(false), 'station-daily-back') : button(t('hub.games'), leave, 'station-end-games');
+  // Below the primary region the last two share a row, so three buttons take the height of two.
   const rail = (
     <View style={styles.rail}>
-      <Button label={t('station.end.again')} onPress={newRun} variant="primary" style={buttonStyle} fit={consoleMode} testID="station-new-run" />
-      <Button label={t('hub.games')} onPress={leave} style={buttonStyle} fit={consoleMode} testID="station-end-games" />
+      {first}
+      {spec.orientation === 'landscape' ? (
+        <>
+          {second}
+          {third}
+        </>
+      ) : (
+        <View style={styles.pair}>
+          <View style={styles.half}>{second}</View>
+          <View style={styles.half}>{third}</View>
+        </View>
+      )}
     </View>
   );
 
@@ -228,6 +285,10 @@ const styles = StyleSheet.create({
   scoreValue: { fontSize: SCORE_VALUE_SIZE, fontWeight: '700' },
   cause: { fontSize: CAUSE_SIZE, textAlign: 'center' },
   rail: { padding: RAIL_PAD, gap: RAIL_GAP },
+  pair: { flexDirection: 'row', gap: RAIL_GAP },
+  half: { flex: 1, minWidth: 0 },
+  card: { borderWidth: 1, padding: CARD_PAD },
+  cardText: { fontSize: CARD_SIZE },
   term: { fontSize: 15 },
   total: { fontWeight: '700' },
 });
